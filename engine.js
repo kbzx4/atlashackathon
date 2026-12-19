@@ -6,7 +6,17 @@
   const SKILLS = ['research', 'writing', 'design', 'coding', 'data', 'presenting', 'building'];
   // Penalty per hour when a task goes to someone at skill level 0..3.
   const SKILL_PENALTY = [1.6, 0.8, 0.3, 0];
-  const W = { late: 120, unschedulable: 5000, skill: 15, fair: 900, over: 400 };
+  const W = { late: 120, unschedulable: 5000, skill: 15, fair: 900, over: 400, learn: 0.35 };
+  // Plan styles change how the optimiser weighs skill fit against an even split.
+  const MODES = {
+    balanced: {},
+    even: { fair: 2700, over: 900, skill: 5 },
+    experts: { skill: 70, fair: 260 },
+    grow: { skill: 9, learn: 0 },
+  };
+  const weightsOf = state => (state && state.mode && MODES[state.mode] ? { ...W, ...MODES[state.mode] } : W);
+  // Pace (velocity): how fast someone gets through estimated work, 0.5x to 2x.
+  const paceOf = member => Math.min(2, Math.max(0.5, Number(member && member.pace) || 1));
   const MAX_DAYS = 120;
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -20,8 +30,9 @@
     const date = addDays(start, dayIndex);
     if (member.off && member.off.includes(date)) return 0;
     const dow = parseYmd(date).getDay();
+    if (Array.isArray(member.offDow) && member.offDow.includes(dow)) return 0; // a weekly class, practice or tuition
     const weekend = dow === 0 || dow === 6;
-    return Math.max(0, Number(weekend ? member.weekend : member.weekday) || 0);
+    return Math.max(0, Number(weekend ? member.weekend : member.weekday) || 0) * paceOf(member);
   }
 
   function effHours(task, factor) {
@@ -99,6 +110,7 @@
 
   function cost(state, assign, sim) {
     sim = sim || simulate(state, assign);
+    const W = weightsOf(state);
     let c = 0;
     const byId = new Map(state.members.map(m => [m.id, m]));
     for (const t of state.tasks) {
@@ -109,7 +121,7 @@
       const m = byId.get(r.member);
       if (m) {
         let pen = SKILL_PENALTY[skillLevel(m, t.skill)];
-        if (m.learn === t.skill && skillLevel(m, t.skill) <= 1) pen = Math.min(pen, 0.35); // a chance to learn, not a mismatch
+        if (m.learn === t.skill && skillLevel(m, t.skill) <= 1) pen = Math.min(pen, W.learn); // a chance to learn, not a mismatch
         c += W.skill * r.hours * pen;
       }
     }
@@ -498,7 +510,7 @@
     return best;
   }
 
-  const api = { SKILLS, stormcast, clearStorm, pressureMap, forecast, parseTaskText, guessSkill, nbScores, lexSkill, randomProject, skillOnly, evalPlan, rng, simulate, cost, optimize, flags, explain, fairnessScore, gini, bestFix, planText, orderTasks, effHours, addDays, daysBetween, ymd, parseYmd, capacityOn };
+  const api = { SKILLS, MODES, paceOf, stormcast, clearStorm, pressureMap, forecast, parseTaskText, guessSkill, nbScores, lexSkill, randomProject, skillOnly, evalPlan, rng, simulate, cost, optimize, flags, explain, fairnessScore, gini, bestFix, planText, orderTasks, effHours, addDays, daysBetween, ymd, parseYmd, capacityOn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Crewcast = api;
 })(typeof self !== 'undefined' ? self : this);

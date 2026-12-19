@@ -13,6 +13,31 @@
   const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let uid = 1;
   const newId = p => p + Date.now().toString(36) + (uid++);
+  const MODE_INFO = {
+    balanced: ['Balanced', 'Weighs skill fit, deadlines and an even split together. The best start for most crews.'],
+    even: ['Even load', 'Shares the hours as evenly as it can, even if people stretch beyond their strongest skills.'],
+    experts: ['Experts first', 'Gives each task to whoever is strongest at it, as long as nothing ends up late.'],
+    grow: ['Grow skills', 'Hands people tasks in the skill they want to learn whenever there is time to learn it.'],
+  };
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const modeOf = () => (MODE_INFO[S.mode] ? S.mode : 'balanced');
+  const fmtH = v => (Math.round(Number(v) * 10) / 10) + ' h';
+  const pctOf = (v, min, max) => (max > min ? Math.round((Math.min(max, Math.max(min, v)) - min) / (max - min) * 100) : 0) + '%';
+  const paceWord = v => v < 0.95 ? 'slower than estimates' : v > 1.05 ? 'faster than estimates' : 'about as estimated';
+  const paceOut = v => `${Number(v).toFixed(1)}×<small>${paceWord(v)}</small>`;
+  const statusOf = t => { const h = Number(t.hours) || 0, d = Number(t.done) || 0; return h > 0 && d >= h ? 'done' : d > 0 ? 'doing' : 'todo'; };
+  const donePct = t => { const h = Number(t.hours) || 0; return h > 0 ? Math.round(Math.min(1, (Number(t.done) || 0) / h) * 100) : 0; };
+  const doneOut = t => `${donePct(t)}%<small>${fmtH(Math.min(Number(t.done) || 0, Number(t.hours) || 0))} of ${fmtH(t.hours)}</small>`;
+  // A labelled range slider with a live value. "out" is built from numbers only.
+  function slider(o) {
+    const v = Number(o.val) || 0;
+    return `<label class="sl" for="${o.id}"><span class="sl-top">${esc(o.label)}<output id="${o.id}-out">${o.out}</output></span><input type="range" class="range${o.cls ? ' ' + o.cls : ''}" id="${o.id}" data-f="${o.f}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}" aria-valuetext="${esc(String(o.out).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())}" style="--p:${pctOf(v, o.min, o.max)}">${o.ends ? `<span class="sl-ends" aria-hidden="true"><span>${esc(o.ends[0])}</span><span>${esc(o.ends[1])}</span></span>` : ''}</label>`;
+  }
+  function syncSlider(el, out) {
+    el.style.setProperty('--p', pctOf(Number(el.value), Number(el.min), Number(el.max)));
+    const o = document.getElementById(el.id + '-out'); if (o && out !== undefined) o.innerHTML = out;
+    if (o) el.setAttribute('aria-valuetext', o.textContent);
+  }
 
   // ---------- sample crews (all names made up) ----------
   const SAMPLES = {
@@ -92,7 +117,7 @@
   S.view = S.view || 'forecast';
   let plan = null, prevPlan = null, userChange = false, sel = null;
   const openCards = new Set();
-  let remoteApplying = false;
+  let remoteApplying = false, clearing = false;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     if (!remoteApplying && window.CrewcastSync) window.CrewcastSync.localChange();
@@ -117,7 +142,9 @@
   // ---------- editors ----------
   function memberSummary(m) {
     const top = SKILLS.filter(k => (Number((m.skills || {})[k]) || 0) >= 2).sort((a, b) => (m.skills[b] || 0) - (m.skills[a] || 0)).slice(0, 3);
-    return `${m.weekday} h school days · ${m.weekend} h weekends${top.length ? ' · ' + top.join(', ') : ''}${(m.off || []).length ? ' · ' + m.off.length + ' busy day' + (m.off.length > 1 ? 's' : '') : ''}`;
+    const pace = Number(m.pace) || 1;
+    const dows = (m.offDow || []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DOW[d]);
+    return `${m.weekday} h school days · ${m.weekend} h weekends${Math.abs(pace - 1) > 0.04 ? ' · ' + pace.toFixed(1) + '× pace' : ''}${top.length ? ' · ' + top.join(', ') : ''}${dows.length ? ' · busy every ' + dows.join(', ') : ''}${(m.off || []).length ? ' · ' + m.off.length + ' busy day' + (m.off.length > 1 ? 's' : '') : ''}`;
   }
   function renderTeam() {
     $('n-team').textContent = S.members.length;
@@ -129,11 +156,13 @@
       <details class="card member${m.away ? ' away' : ''}" data-i="${i}" data-id="${esc(m.id)}" style="--mc:${colorOf(m.id)}"${openCards.has(m.id) ? ' open' : ''}>
         <summary><span class="av" aria-hidden="true">${esc((m.name || '?').trim().charAt(0).toUpperCase())}</span><span class="sname">${esc(m.name || 'Unnamed')}${m.away ? '<em>dropped out</em>' : ''}</span><span class="ssub">${esc(memberSummary(m))}</span><span class="chev" aria-hidden="true"></span></summary>
         <div class="body">
-          <div class="row">
-            <label class="grow">Name<input id="m-name-${m.id}" data-f="name" value="${esc(m.name)}" maxlength="30" autocomplete="off"></label>
-            <label class="num">School day h<input id="m-wd-${m.id}" data-f="weekday" type="number" inputmode="decimal" min="0" max="12" step="0.5" value="${esc(m.weekday)}"></label>
-            <label class="num">Weekend h<input id="m-we-${m.id}" data-f="weekend" type="number" inputmode="decimal" min="0" max="16" step="0.5" value="${esc(m.weekend)}"></label>
+          <label>Name<input id="m-name-${m.id}" data-f="name" value="${esc(m.name)}" maxlength="30" autocomplete="off"></label>
+          <div class="sliders">
+            ${slider({ id: 'm-wd-' + m.id, f: 'weekday', label: 'Free on a school day', min: 0, max: Math.max(8, Number(m.weekday) || 0), step: 0.5, val: m.weekday, out: fmtH(Number(m.weekday) || 0) })}
+            ${slider({ id: 'm-we-' + m.id, f: 'weekend', label: 'Free on a weekend day', min: 0, max: Math.max(12, Number(m.weekend) || 0), step: 0.5, val: m.weekend, out: fmtH(Number(m.weekend) || 0) })}
           </div>
+          ${slider({ id: 'm-pace-' + m.id, f: 'pace', label: 'Pace', min: 0.5, max: 1.5, step: 0.1, val: Number(m.pace) || 1, out: paceOut(Number(m.pace) || 1), cls: 'violet', ends: ['Takes longer than planned', 'Works faster'] })}
+          <div><span class="lab">Busy every week</span><div class="seg small dows" role="group" aria-label="Days ${esc(m.name)} is busy every week">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" data-dow="${d}" aria-pressed="${(m.offDow || []).includes(d)}" aria-label="${DOW[d]}">${DOW[d].slice(0, 2)}</button>`).join('')}</div></div>
           <div><span class="lab">Skills · tap to change</span>
             <div class="skills" role="group" aria-label="Skills of ${esc(m.name)}">${SKILLS.map(k => { const v = Number((m.skills || {})[k]) || 0; return `<button type="button" class="skill lv${v}" data-skill="${k}" aria-label="${k}: ${LEVEL_WORD[v]}. Tap to change." title="${LEVELS[v]}"><span>${k}</span><i aria-hidden="true">${[1, 2, 3].map(n => `<b class="${n <= v ? 'on' : ''}"></b>`).join('')}</i></button>`; }).join('')}</div>
           </div>
@@ -151,27 +180,32 @@
   }
   function taskSub(t) {
     const o = plan && plan.sim.tasks[t.id] && plan.sim.tasks[t.id].member;
-    return `${t.skill} · ${t.hours} h · due ${fmtDate(t.due)}${o ? ' · ' + nameOf(o) : ''}${t.lock ? ' (fixed)' : ''}${Number(t.done) > 0 ? ' · ' + t.done + ' h done' : ''}`;
+    const st = statusOf(t);
+    return `${st === 'done' ? 'done · ' : ''}${t.skill} · ${t.hours} h · due ${fmtDate(t.due)}${o ? ' · ' + nameOf(o) : ''}${t.lock ? ' (fixed)' : ''}${st === 'doing' ? ' · ' + donePct(t) + '% done' : ''}`;
   }
   function renderTasks() {
     $('n-tasks').textContent = S.tasks.length;
     if (!S.tasks.length) {
+      renderTaskFilter();
       $('tasks').innerHTML = `<div class="empty"><b>No tasks yet.</b><p>Paste your to-do list, start from a template, or add tasks one by one.</p><div class="actions"><button type="button" data-empty="add-task">Add a task</button><button type="button" class="ghost" data-empty="paste">Paste a list</button></div></div>`;
       return;
     }
     const opts = (cur, self) => '<option value="">nothing</option>' + S.tasks.filter(t => t.id !== self).map(t => `<option value="${esc(t.id)}"${cur === t.id ? ' selected' : ''}>${esc(t.title.slice(0, 32))}</option>`).join('');
     const who = cur => '<option value="">Let Crewcast choose</option>' + S.members.map(m => `<option value="${esc(m.id)}"${cur === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
     $('tasks').innerHTML = S.tasks.map((t, i) => { const o = plan && plan.sim.tasks[t.id] && plan.sim.tasks[t.id].member; return `
-      <details class="card task" data-i="${i}" data-id="${esc(t.id)}" style="--mc:${o ? colorOf(o) : 'rgba(255,255,255,.2)'}"${openCards.has(t.id) ? ' open' : ''}>
+      <details class="card task${statusOf(t) === 'done' ? ' done' : ''}" data-i="${i}" data-id="${esc(t.id)}" style="--mc:${o ? colorOf(o) : 'rgba(255,255,255,.2)'};--done:${donePct(t)}%"${openCards.has(t.id) ? ' open' : ''}>
         <summary><span class="av" aria-hidden="true"></span><span class="sname">${esc(t.title || 'Untitled task')}</span><span class="ssub">${esc(taskSub(t))}</span><span class="chev" aria-hidden="true"></span></summary>
         <div class="body">
           <label>Task<input id="t-title-${t.id}" data-f="title" value="${esc(t.title)}" maxlength="60" autocomplete="off"></label>
           <div class="row">
             <label class="grow">Skill<select id="t-skill-${t.id}" data-f="skill">${SKILLS.map(k => `<option value="${k}"${k === t.skill ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
-            <label class="num">Hours<input id="t-h-${t.id}" data-f="hours" type="number" inputmode="decimal" min="0.5" max="80" step="0.5" value="${esc(t.hours)}"></label>
-            <label class="num">Done h<input id="t-done-${t.id}" data-f="done" type="number" inputmode="decimal" min="0" max="80" step="0.5" value="${esc(t.done || 0)}"></label>
             <label class="grow">Due<input id="t-due-${t.id}" data-f="due" type="date" value="${esc(t.due)}"></label>
           </div>
+          <div class="sliders">
+            ${slider({ id: 't-h-' + t.id, f: 'hours', label: 'Estimate', min: 0.5, max: Math.max(24, Number(t.hours) || 0), step: 0.5, val: t.hours, out: fmtH(Number(t.hours) || 0) })}
+            ${slider({ id: 't-done-' + t.id, f: 'done', label: 'Progress', min: 0, max: Math.max(0.5, Number(t.hours) || 0), step: 0.5, val: Math.min(Number(t.done) || 0, Number(t.hours) || 0), out: doneOut(t), cls: 'green' })}
+          </div>
+          <div class="row" style="align-items:center"><span class="lab" style="margin:0">Status</span><div class="seg small" role="radiogroup" aria-label="Status of ${esc(t.title)}">${[['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']].map(([k, l]) => `<button type="button" role="radio" data-status="${k}" aria-checked="${statusOf(t) === k}">${l}</button>`).join('')}</div></div>
           <div class="row">
             <label class="grow">Starts after<select id="t-after-${t.id}" data-f="after">${opts((t.after || [])[0], t.id)}</select></label>
             <label class="grow">Who<select id="t-lock-${t.id}" data-f="lock">${who(t.lock)}</select></label>
@@ -179,15 +213,28 @@
           </div>
         </div>
       </details>`; }).join('');
+    renderTaskFilter();
+  }
+  let taskFilter = 'all';
+  function renderTaskFilter() {
+    const box = $('tasks');
+    box.classList.toggle('f-open', taskFilter === 'open'); box.classList.toggle('f-done', taskFilter === 'done');
+    const nDone = S.tasks.filter(t => statusOf(t) === 'done').length;
+    const counts = { all: S.tasks.length, open: S.tasks.length - nDone, done: nDone };
+    $('task-filter').innerHTML = S.tasks.length ? [['all', 'All'], ['open', 'Open'], ['done', 'Done']].map(([k, l]) => `<button type="button" role="radio" data-tf="${k}" aria-checked="${taskFilter === k}">${l} <span class="ct">${counts[k]}</span></button>`).join('') : '';
+    const tot = S.tasks.reduce((a, t) => a + (Number(t.hours) || 0), 0), dn = S.tasks.reduce((a, t) => a + Math.min(Number(t.done) || 0, Number(t.hours) || 0), 0);
+    $('task-progress').textContent = tot > 0 ? `${fmtH(dn)} of ${fmtH(tot)} done · ${Math.round(dn / tot * 100)}%` : '';
   }
   function updateTaskSummaries() {
     for (const card of document.querySelectorAll('#tasks .task')) {
       const t = S.tasks[+card.dataset.i]; if (!t || !plan) continue;
       const o = plan.sim.tasks[t.id] && plan.sim.tasks[t.id].member;
       card.style.setProperty('--mc', o ? colorOf(o) : 'rgba(255,255,255,.2)');
+      card.style.setProperty('--done', donePct(t) + '%'); card.classList.toggle('done', statusOf(t) === 'done');
       card.querySelector('.ssub').textContent = taskSub(t);
       card.querySelector('.sname').textContent = t.title || 'Untitled task';
     }
+    renderTaskFilter();
   }
   function updateMemberSummary(card, m) {
     const nm = card.querySelector('.sname'); nm.textContent = m.name || 'Unnamed';
@@ -201,6 +248,7 @@
     $('p-deadline').value = S.deadline || FL.addDays(S.start, 10);
     $('p-factor').value = S.factor;
     $('p-factor-out').textContent = '×' + Number(S.factor).toFixed(1);
+    syncSlider($('p-factor'));
     $('p-tpl').innerHTML = TPL.map(t => `<option value="${t.key}">${esc(t.name)}</option>`).join('');
   }
   function setTab(name) {
@@ -216,8 +264,10 @@
   }
 
   // ---------- plan ----------
+  let shiftDays = 0;
+  const shifted = due => { if (!shiftDays) return due; const x = FL.addDays(due, shiftDays); return x < S.start ? S.start : x; };
   function engineState() {
-    return { ...S, tasks: S.tasks.map(t => ({ ...t, hours: Number(t.hours) || 0, done: Number(t.done) || 0, after: (t.after || []).filter(Boolean) })), members: S.members.map(m => ({ ...m, weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0 })) };
+    return { ...S, tasks: S.tasks.map(t => ({ ...t, due: shifted(t.due), hours: Number(t.hours) || 0, done: Number(t.done) || 0, after: (t.after || []).filter(Boolean) })), members: S.members.map(m => ({ ...m, weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0 })) };
   }
   function replan() {
     const st = engineState();
@@ -244,6 +294,7 @@
       const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0;
       if (ps !== ns) bits.push(`storm days ${ps} → ${ns}`);
       if (plan.moved.length) bits.push(`${plan.moved.length} ${plan.moved.length === 1 ? 'task' : 'tasks'} moved`);
+      if (ps > 0 && ns === 0) burst();
       if (bits.length) { const msg = 'Re-planned: ' + bits.join(', ') + '.'; if (undoFn && !$('toast').hidden) toast($('toast-msg').textContent.split(' Re-planned:')[0] + ' ' + msg, undoFn); else toast(msg); }
     }
     userChange = false;
@@ -259,19 +310,21 @@
     requestAnimationFrame(step);
   }
 
+  let focus = '';
   function forecastGrid(sc, interactive, maxDays) {
     const H = Math.min(sc.horizon, maxDays || 99);
-    const dueDays = new Set(S.tasks.map(t => FL.daysBetween(S.start, t.due)));
+    const dueDays = new Set((plan ? plan.st.tasks : S.tasks).map(t => FL.daysBetween(S.start, t.due)));
     let html = '<div></div>';
     for (let d = 0; d <= H; d++) { const dt = FL.parseYmd(FL.addDays(S.start, d)); html += `<div class="dh${dueDays.has(d) ? ' due' : ''}" title="${dueDays.has(d) ? 'A deadline falls on this day' : ''}">${dt.toLocaleDateString(undefined, { weekday: 'short' })}<b>${dt.getDate()}</b></div>`; }
     for (const m of S.members) {
+      if (interactive && focus && m.id !== focus) continue;
       html += `<div class="who" style="--mc:${colorOf(m.id)}"><i></i>${esc(m.name)}</div>`;
       for (let d = 0; d <= H; d++) {
         const c = sc.people[m.id][d];
         const pctS = Math.round(c.storm * 100);
         const label = `${m.name}, ${fmtDay(d)}: ${W_WORD[c.weather]}${c.weather === 'off' ? '' : `, ${pctS}% storm chance`}`;
         const isSel = sel && sel.m === m.id && sel.d === d;
-        if (interactive) html += `<button type="button" class="tile ${c.weather}${isSel ? ' sel' : ''}" data-m="${esc(m.id)}" data-d="${d}" aria-label="${esc(label)}">${icon(c.weather)}<small>${c.weather === 'off' ? '' : pctS + '%'}</small></button>`;
+        if (interactive) html += `<button type="button" class="tile ${c.weather}${isSel ? ' sel' : ''}" data-m="${esc(m.id)}" data-d="${d}" aria-label="${esc(label)}" title="${esc(label)}">${icon(c.weather)}<small>${c.weather === 'off' ? '' : pctS + '%'}</small></button>`;
         else html += `<div class="tile ${c.weather}" role="img" aria-label="${esc(label)}">${icon(c.weather)}<small>${c.weather === 'off' ? '' : pctS + '%'}</small></div>`;
       }
     }
@@ -293,13 +346,8 @@
     $('score-note').textContent = !ready ? 'Add your crew and tasks to see the forecast.' : sc.stormDays === 0 && plan.score >= 85 ? 'Fair split, clear skies ahead.' : sc.stormDays === 0 ? 'No storms, but the work is not shared evenly.' : `Fair split, with ${sc.stormDays} storm ${sc.stormDays === 1 ? 'day' : 'days'} to clear.`;
     $('compare').textContent = ready ? `Giving each task to whoever is best at it would score ${plan.base.score}, with ${plan.base.storms} storm ${plan.base.storms === 1 ? 'day' : 'days'} and ${plan.base.late} late ${plan.base.late === 1 ? 'task' : 'tasks'}.` : '';
 
-    // forecast board
-    if (ready) {
-      const g = forecastGrid(sc, true);
-      $('fc').style.setProperty('--n', g.n); $('fc').innerHTML = g.html;
-      $('fc-note').textContent = `${sc.runs} replays with realistic overruns · tap a day for details`;
-      $('legend').innerHTML = ['sun', 'cloud', 'rain', 'storm'].map(w => `<span>${icon(w)}${{ sun: 'Clear: plenty of free time', cloud: 'Busy: about half full', rain: 'Tight: little slack', storm: 'Storm: likely overloaded' }[w]}</span>`).join('');
-    } else { $('fc').innerHTML = ''; $('legend').innerHTML = ''; $('fc-note').textContent = ''; }
+    renderForecast();
+    renderModes();
     renderStorm();
     renderHero();
 
@@ -337,6 +385,24 @@
     renderTimeline(); renderToday();
   }
 
+  function renderForecast() {
+    const sc = plan && plan.sc;
+    if (focus && !S.members.some(m => m.id === focus)) focus = '';
+    if (sc) {
+      const g = forecastGrid(sc, true);
+      $('fc').style.setProperty('--n', g.n); $('fc').innerHTML = g.html;
+      $('fc-note').textContent = `${sc.runs} replays with realistic overruns · tap a day for details`;
+      $('legend').innerHTML = ['sun', 'cloud', 'rain', 'storm'].map(w => `<span>${icon(w)}${{ sun: 'Clear: plenty of free time', cloud: 'Busy: about half full', rain: 'Tight: little slack', storm: 'Storm: likely overloaded' }[w]}</span>`).join('');
+      $('focus-pills').innerHTML = [['', 'Everyone', '']].concat(S.members.map(m => [m.id, m.name || 'Unnamed', colorOf(m.id)])).map(([id, l, c]) => `<button type="button" role="radio" data-focus="${esc(id)}" aria-checked="${focus === id}"${c ? ` style="--mc:${c}"` : ''}>${c ? '<i class="dot" aria-hidden="true"></i>' : ''}${esc(l)}</button>`).join('');
+      const cb = $('clear-all'); cb.hidden = !sc.stormDays; if (!clearing) { cb.disabled = false; cb.textContent = `Clear all storms (${sc.stormDays})`; }
+    } else { $('fc').innerHTML = ''; $('legend').innerHTML = ''; $('fc-note').textContent = ''; $('focus-pills').innerHTML = ''; $('clear-all').hidden = true; }
+    $('focus-pills').parentElement.hidden = !sc;
+  }
+  function renderModes() {
+    const cur = modeOf();
+    $('mode-pills').innerHTML = Object.entries(MODE_INFO).map(([k, [l]]) => `<button type="button" role="radio" data-mode="${k}" aria-checked="${k === cur}">${l}</button>`).join('');
+    $('mode-note').textContent = MODE_INFO[cur][1];
+  }
   function renderHero() {
     const sc = plan && plan.sc;
     if (!sc) { $('hero-fc').innerHTML = ''; $('hc-badge').textContent = ''; return; }
@@ -411,28 +477,75 @@
       for (const t of S.tasks) for (const [d, h] of sim.alloc[t.id] || []) if (d === S.day && sim.tasks[t.id].member === m.id) items.push([t, h]);
       const w = plan.sc && plan.sc.people[m.id] && plan.sc.people[m.id][S.day];
       lines.push(m.name + ': ' + (m.away ? 'dropped out' : items.length ? items.map(([t, h]) => t.title + ' (' + Math.round(h * 10) / 10 + ' h)').join(', ') : 'free'));
-      return `<div class="todo" style="--mc:${colorOf(m.id)}"><b>${esc(m.name)}</b>${w ? ` <span class="dim" style="font-size:12px">· ${W_WORD[w.weather]}</span>` : ''}${m.away ? '<p class="muted">dropped out</p>' : items.length ? '<ul>' + items.map(([t, h]) => `<li>${esc(t.title)} <span class="dim">${Math.round(h * 10) / 10} h</span></li>`).join('') + '</ul>' : '<p class="muted">Free day</p>'}</div>`;
+      return `<div class="todo" style="--mc:${colorOf(m.id)}"><b>${esc(m.name)}</b>${w ? ` <span class="dim" style="font-size:12px">· ${W_WORD[w.weather]}</span>` : ''}${m.away ? '<p class="muted">dropped out</p>' : items.length ? '<ul class="ticks">' + items.map(([t, h]) => `<li><button type="button" class="tick" data-log="${esc(t.id)}" data-h="${Math.round(h * 10) / 10}" aria-label="Log ${Math.round(h * 10) / 10} hours of ${esc(t.title)} as done" title="Log as done"></button><span>${esc(t.title)}</span><span class="dim">${Math.round(h * 10) / 10} h</span></li>`).join('') + '</ul>' : '<p class="muted">Free day</p>'}</div>`;
     }).join('');
     $('today').dataset.text = 'Plan for ' + FL.addDays(S.start, S.day) + '\n' + lines.join('\n');
   }
 
-  let timer = null;
+  $('today').addEventListener('click', e => {
+    const b = e.target.closest('[data-log]'); if (!b) return;
+    const t = S.tasks.find(x => x.id === b.dataset.log); if (!t) return;
+    const was = Number(t.done) || 0, h = Number(b.dataset.h) || 0;
+    // the plan's hours include the safety buffer, so log the matching share of the estimate
+    const add = Math.max(0.5, Math.round(h / (Number(S.factor) || 1) * 2) / 2);
+    t.done = Math.min(Number(t.hours) || 0, was + add);
+    b.classList.add('on'); changed(true);
+    toast(`Logged ${fmtH(t.done - was)} on "${t.title}". ${statusOf(t) === 'done' ? 'That task is done.' : donePct(t) + '% done.'}`, () => { t.done = was; changed(true); });
+  });
+  let timer = null, softEdit = false, hardChange = false;
   function changed(rerender) {
     userChange = true;
+    if (!softEdit) hardChange = true; softEdit = false;
     save();
     if (rerender) { renderTeam(); renderTasks(); }
     $('busy').hidden = false;
     clearTimeout(timer);
-    timer = setTimeout(() => { replan(); $('busy').hidden = true; }, 220);
+    timer = setTimeout(() => { replan(); $('busy').hidden = true; record(!hardChange); hardChange = false; }, 220);
+  }
+
+  // ---------- undo and redo for every change ----------
+  const hist = { past: [], future: [], cur: null, t: 0, soft: false };
+  const snapshot = () => JSON.stringify(window.CrewcastApp ? window.CrewcastApp.data() : {});
+  // Typing and dragging a slider merge into one step; every other change is its own step.
+  function record(soft) {
+    const now = snapshot();
+    if (now === hist.cur) return;
+    const merge = soft && hist.soft && Date.now() - hist.t < 1500;
+    if (hist.cur !== null && !merge) { hist.past.push(hist.cur); if (hist.past.length > 80) hist.past.shift(); }
+    hist.cur = now; hist.future = []; hist.t = Date.now(); hist.soft = !!soft;
+    updateHistory();
+  }
+  function updateHistory() { $('undo').disabled = !hist.past.length; $('redo').disabled = !hist.future.length; }
+  function restore(json) {
+    resetShift(); S = { ...cleanState(JSON.parse(json)), tab: S.tab || 'team', view: S.view || 'forecast', day: S.day || 0, sample: '' };
+    hist.cur = json; hist.t = 0; hist.soft = false;
+    sel = null; renderProject(); renderTeam(); renderTasks(); setTab(S.tab); save(); replan(); updateHistory();
+  }
+  function undo() { if (!hist.past.length) return; clearTimeout(timer); hist.future.push(hist.cur); restore(hist.past.pop()); say('Undid the last change.'); }
+  function redo() { if (!hist.future.length) return; clearTimeout(timer); hist.past.push(hist.cur); restore(hist.future.pop()); say('Redid the change.'); }
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+
+  // ---------- celebration when the last storm clears ----------
+  function burst() {
+    if (reduced()) return;
+    const r = $('ring-fg').closest('.ring').getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, cols = ['#67e8f9', '#a78bfa', '#fbbf24', '#34d399', '#f472b6', '#ffffff'];
+    for (let i = 0; i < 42; i++) {
+      const c = document.createElement('i'); c.className = 'confetti';
+      const a = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 180;
+      c.style.cssText = `left:${x}px;top:${y}px;background:${cols[i % cols.length]};--dx:${Math.cos(a) * dist}px;--dy:${Math.sin(a) * dist + 120}px;--r:${Math.round(Math.random() * 720 - 360)}deg;animation-delay:${Math.random() * 0.12}s`;
+      document.body.appendChild(c); setTimeout(() => c.remove(), 1700);
+    }
   }
 
   // ---------- toast ----------
-  let toastT = null, undoFn = null;
+  let toastT = null, toastT2 = null, undoFn = null;
   function toast(msg, undo) {
     const t = $('toast'); $('toast-msg').textContent = msg;
     undoFn = undo || null; $('toast-undo').hidden = !undo;
     t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { t.hidden = true; undoFn = null; }, 300); }, undo ? 7000 : 4200);
+    clearTimeout(toastT); clearTimeout(toastT2); toastT = setTimeout(() => { t.classList.remove('show'); toastT2 = setTimeout(() => { t.hidden = true; undoFn = null; }, 300); }, undo ? 7000 : 4200);
   }
   $('toast-undo').addEventListener('click', () => { const f = undoFn; undoFn = null; $('toast').hidden = true; if (f) f(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('toast').hidden = true; if (sel) { sel = null; renderPlan(); } } });
@@ -449,12 +562,16 @@
 
   // ---------- events: team ----------
   let nameT = null;
+  const SOFT = new Set(['name', 'title', 'weekday', 'weekend', 'pace', 'hours', 'done']);
   $('team').addEventListener('input', e => {
     const card = e.target.closest('.member'); if (!card) return;
+    softEdit = SOFT.has(e.target.dataset.f);
     const m = S.members[+card.dataset.i]; const f = e.target.dataset.f;
     if (f === 'away') { m.away = e.target.checked; card.classList.toggle('away', m.away); say(m.away ? `Re-planning without ${m.name}…` : `${m.name} is back in the plan.`); }
     else if (f === 'offadd') { if (!e.target.value) return; m.off = Array.from(new Set([...(m.off || []), e.target.value])).sort(); openCards.add(m.id); changed(true); return; }
     else if (f === 'name') { m.name = e.target.value; clearTimeout(nameT); nameT = setTimeout(renderTasks, 800); }
+    else if (f === 'weekday' || f === 'weekend') { m[f] = Number(e.target.value); syncSlider(e.target, fmtH(m[f])); }
+    else if (f === 'pace') { m.pace = Math.round(Number(e.target.value) * 10) / 10; syncSlider(e.target, paceOut(m.pace)); }
     else if (f) m[f] = e.target.value;
     updateMemberSummary(card, m);
     changed(false);
@@ -470,6 +587,15 @@
       sk.className = 'skill lv' + v; sk.setAttribute('aria-label', `${k}: ${LEVEL_WORD[v]}. Tap to change.`); sk.title = LEVELS[v];
       sk.querySelectorAll('i b').forEach((b, n) => b.classList.toggle('on', n < v));
       updateMemberSummary(card, m); changed(false); return;
+    }
+    const dw = e.target.closest('[data-dow]');
+    if (dw) {
+      const d = +dw.dataset.dow, set = new Set(m.offDow || []);
+      if (set.has(d)) set.delete(d); else set.add(d);
+      m.offDow = [...set].sort(); dw.setAttribute('aria-pressed', String(set.has(d)));
+      updateMemberSummary(card, m); changed(false);
+      say(set.has(d) ? `${m.name} is now busy every ${DOW[d]}.` : `${m.name} is free on ${DOW[d]}s again.`);
+      return;
     }
     const un = e.target.closest('[data-unoff]');
     if (un) { m.off = (m.off || []).filter(d => d !== un.dataset.unoff); openCards.add(m.id); changed(true); return; }
@@ -494,13 +620,38 @@
   // ---------- events: tasks ----------
   $('tasks').addEventListener('input', e => {
     const card = e.target.closest('.task'); if (!card) return;
+    softEdit = SOFT.has(e.target.dataset.f);
     const t = S.tasks[+card.dataset.i]; const f = e.target.dataset.f;
     if (f === 'after') t.after = e.target.value ? [e.target.value] : [];
     else if (f === 'due') { if (e.target.value) t.due = e.target.value; }
+    else if (f === 'hours') { t.hours = Number(e.target.value); syncSlider(e.target, fmtH(t.hours)); if ((Number(t.done) || 0) > t.hours) t.done = t.hours; refreshTaskCard(card, t); }
+    else if (f === 'done') { t.done = Number(e.target.value); refreshTaskCard(card, t); }
     else if (f) t[f] = e.target.value;
     changed(false);
   });
+  function refreshTaskCard(card, t) {
+    const dn = card.querySelector('[data-f=done]');
+    if (dn) { dn.max = String(Math.max(0.5, Number(t.hours) || 0)); dn.value = String(Math.min(Number(t.done) || 0, Number(t.hours) || 0)); syncSlider(dn, doneOut(t)); }
+    const st = statusOf(t);
+    for (const b of card.querySelectorAll('[data-status]')) b.setAttribute('aria-checked', String(b.dataset.status === st));
+    card.style.setProperty('--done', donePct(t) + '%'); card.classList.toggle('done', st === 'done');
+    card.querySelector('.ssub').textContent = taskSub(t);
+  }
+  $('task-filter').addEventListener('click', e => {
+    const b = e.target.closest('[data-tf]'); if (!b) return;
+    taskFilter = b.dataset.tf; renderTaskFilter();
+  });
   $('tasks').addEventListener('click', e => {
+    const stb = e.target.closest('[data-status]');
+    if (stb) {
+      const card = stb.closest('.task'); const t = S.tasks[+card.dataset.i]; const h = Number(t.hours) || 0, k = stb.dataset.status;
+      if (k === 'todo') t.done = 0;
+      else if (k === 'done') t.done = h;
+      else if (statusOf(t) !== 'doing') t.done = h > 1 ? Math.round(h) / 2 : h / 2;
+      refreshTaskCard(card, t); changed(false);
+      if (k === 'done') say(`Nice. "${t.title}" is done, and its hours come off the forecast.`);
+      return;
+    }
     const emp = e.target.closest('[data-empty]');
     if (emp) { if (emp.dataset.empty === 'add-task') $('add-task').click(); else { setTab('project'); $('parse-text').focus(); } return; }
     const d = e.target.dataset.del; if (d === undefined) return;
@@ -526,7 +677,7 @@
   $('p-name').addEventListener('input', e => { S.project = e.target.value; save(); renderHero(); });
   $('p-start').addEventListener('change', e => { if (e.target.value) { S.start = e.target.value; changed(false); } });
   $('p-deadline').addEventListener('change', e => { if (e.target.value) { S.deadline = e.target.value; save(); } });
-  $('p-factor').addEventListener('input', e => { S.factor = +e.target.value; $('p-factor-out').textContent = '×' + S.factor.toFixed(1); changed(false); });
+  $('p-factor').addEventListener('input', e => { softEdit = true; S.factor = +e.target.value; syncSlider(e.target); $('p-factor-out').textContent = '×' + S.factor.toFixed(1); changed(false); });
   $('day-prev').addEventListener('click', () => { S.day--; renderToday(); save(); });
   $('day-next').addEventListener('click', () => { S.day++; renderToday(); save(); });
 
@@ -559,13 +710,13 @@
     applyTasks(list.map(t => ({ id: newId('t'), title: t.title, skill: t.skill, hours: t.hours, due: t.due, after: [] })), `Read ${list.length} tasks from your list${guessed ? `; ${guessed} had no hours or date, so I guessed. Check them.` : '.'}`);
   });
   for (const b of document.querySelectorAll('[data-sample]')) b.addEventListener('click', () => {
-    S = fresh(b.dataset.sample); plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); setView('forecast');
+    resetShift(); S = fresh(b.dataset.sample); plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); setView('forecast');
     say('Loaded the ' + b.firstChild.textContent.toLowerCase() + ' crew. All names are made up.');
   });
   $('clear').addEventListener('click', () => {
     const b = $('clear');
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to clear'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Start empty'; }, 3000); return; }
-    S = { project: '', start: today(), deadline: FL.addDays(today(), 10), factor: 1.3, tab: 'team', view: 'forecast', day: 0, members: [], tasks: [], sample: '' };
+    resetShift(); S = { project: '', start: today(), deadline: FL.addDays(today(), 10), factor: 1.3, tab: 'team', view: 'forecast', day: 0, members: [], tasks: [], sample: '' };
     plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); b.dataset.sure = ''; b.textContent = 'Start empty';
   });
 
@@ -595,31 +746,201 @@
     if (!d || !Array.isArray(d.members) || !Array.isArray(d.tasks)) throw new Error('shape');
     const okDate = x => /^\d{4}-\d{2}-\d{2}$/.test(x);
     return {
-      project: String(d.project || '').slice(0, 80), start: okDate(d.start) ? d.start : today(), deadline: okDate(d.deadline) ? d.deadline : FL.addDays(today(), 10), factor: Math.min(2, Math.max(1, Number(d.factor) || 1.3)),
-      members: d.members.slice(0, 8).map(m => ({ id: String(m.id || newId('m')).slice(0, 40), name: String(m.name || 'Teammate').slice(0, 30), weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(3, Math.max(0, Number((m.skills || {})[k]) || 0))])), learn: SKILLS.includes(m.learn) ? m.learn : '', away: !!m.away, off: (Array.isArray(m.off) ? m.off : []).filter(okDate).slice(0, 60) })),
+      project: String(d.project || '').slice(0, 80), start: okDate(d.start) ? d.start : today(), deadline: okDate(d.deadline) ? d.deadline : FL.addDays(today(), 10), factor: Math.min(2, Math.max(1, Number(d.factor) || 1.3)), mode: MODE_INFO[d.mode] ? d.mode : 'balanced',
+      members: d.members.slice(0, 8).map(m => ({ id: String(m.id || newId('m')).slice(0, 40), name: String(m.name || 'Teammate').slice(0, 30), weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(3, Math.max(0, Number((m.skills || {})[k]) || 0))])), learn: SKILLS.includes(m.learn) ? m.learn : '', pace: Math.min(1.5, Math.max(0.5, Math.round((Number(m.pace) || 1) * 10) / 10)), offDow: [...new Set((Array.isArray(m.offDow) ? m.offDow : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort(), away: !!m.away, off: (Array.isArray(m.off) ? m.off : []).filter(okDate).slice(0, 60) })),
       tasks: d.tasks.slice(0, 40).map(t => ({ id: String(t.id || newId('t')).slice(0, 40), title: String(t.title || 'Task').slice(0, 60), skill: SKILLS.includes(t.skill) ? t.skill : 'research', hours: Math.min(80, Math.max(0, Number(t.hours) || 1)), done: Math.max(0, Number(t.done) || 0), due: okDate(t.due) ? t.due : FL.addDays(today(), 7), after: (Array.isArray(t.after) ? t.after : []).map(String).slice(0, 1), lock: t.lock ? String(t.lock) : '' })),
     };
   }
   function importText(text) {
     try {
-      S = { ...cleanState(JSON.parse(text)), tab: 'team', view: 'forecast', day: 0, sample: '' };
+      resetShift(); S = { ...cleanState(JSON.parse(text)), tab: 'team', view: 'forecast', day: 0, sample: '' };
       plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); say('Opened the project file.');
     } catch (e) { say('That is not a Crewcast project file.'); }
   }
 
   // ---------- shared teams (sync.js signs in and talks to the server) ----------
   window.CrewcastApp = {
-    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, members: S.members, tasks: S.tasks })); },
+    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, mode: modeOf(), members: S.members, tasks: S.tasks })); },
     apply(state, who) {
       remoteApplying = true;
       try {
         S = { ...cleanState(state), tab: S.tab || 'team', view: S.view || 'forecast', day: S.day || 0, sample: '' };
         plan = null; sel = null; renderProject(); renderTeam(); renderTasks(); setTab(S.tab); save(); replan();
+        hist.cur = snapshot(); hist.t = 0;
         if (who) toast(`${who} updated the plan.`);
       } catch (e) { /* a bad shared plan never replaces a good local one */ } finally { remoteApplying = false; }
     },
     say,
   };
+
+
+
+  // ---------- what-if: move every deadline, preview first ----------
+  const shiftWord = n => n === 0 ? 'No change' : `${Math.abs(n)} ${Math.abs(n) === 1 ? 'day' : 'days'} ${n < 0 ? 'earlier' : 'later'}`;
+  function renderShift() {
+    const el = $('wi-shift'); el.value = String(shiftDays); syncSlider(el, shiftWord(shiftDays));
+    $('whatif').classList.toggle('on', !!shiftDays); $('wi-actions').hidden = !shiftDays;
+    $('wi-note').textContent = shiftDays ? 'Preview only. Your real dates stay as they are until you choose.' : '';
+  }
+  function resetShift() { if (!shiftDays) return; shiftDays = 0; renderShift(); }
+  let wiT = null;
+  $('wi-shift').addEventListener('input', e => {
+    shiftDays = Math.round(Number(e.target.value)) || 0; renderShift();
+    clearTimeout(wiT); wiT = setTimeout(() => { userChange = true; replan(); }, 150);
+  });
+  $('wi-reset').addEventListener('click', () => { shiftDays = 0; renderShift(); userChange = true; replan(); });
+  $('wi-apply').addEventListener('click', () => {
+    const n = shiftDays; if (!n) return;
+    S.tasks.forEach(t => { t.due = shifted(t.due); });
+    if (S.deadline) S.deadline = shifted(S.deadline);
+    shiftDays = 0; renderShift(); renderProject(); changed(true);
+    toast(`Moved every deadline ${shiftWord(n)}.`);
+  });
+
+  // ---------- plan style and forecast focus ----------
+  $('mode-pills').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]'); if (!b || b.dataset.mode === modeOf()) return;
+    S.mode = b.dataset.mode; renderModes(); changed(false);
+    say(`Plan style: ${MODE_INFO[S.mode][0]}.`);
+  });
+  $('focus-pills').addEventListener('click', e => {
+    const b = e.target.closest('[data-focus]'); if (!b) return;
+    focus = b.dataset.focus; if (sel && focus && sel.m !== focus) sel = null;
+    renderForecast(); renderStorm();
+  });
+
+  // ---------- clear every storm, one move at a time ----------
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  async function clearAll() {
+    if (!plan || !plan.sc || !plan.sc.stormDays || clearing) return;
+    clearing = true; const btn = $('clear-all'); btn.disabled = true; btn.textContent = 'Looking for moves…';
+    const st = plan.st, assign = { ...plan.assign }, moved = [], before = plan.sc.stormDays;
+    const prevLocks = S.tasks.map(t => [t.id, t.lock || '']);
+    let sc = plan.sc;
+    try {
+      for (let i = 0; i < 8; i++) {
+        const storms = [];
+        for (const m of S.members) if (!m.away) for (const c of sc.people[m.id]) if (c.weather === 'storm') storms.push({ m: m.id, d: c.day, p: c.storm });
+        if (!storms.length) break;
+        storms.sort((a, b) => b.p - a.p);
+        const fixedNow = { ...st, tasks: st.tasks.map(t => moved.some(x => x.task === t.id) ? { ...t, lock: assign[t.id] } : t) };
+        let fx = null;
+        for (const x of storms.slice(0, 4)) { await tick(); fx = FL.clearStorm(fixedNow, assign, x.m, x.d, 80); if (fx) break; }
+        if (!fx) break;
+        assign[fx.task] = fx.to; moved.push(fx);
+        btn.textContent = `Moved ${moved.length}…`;
+        await tick();
+        sc = FL.stormcast(st, assign, 150, 13);
+      }
+    } finally { clearing = false; }
+    if (!moved.length) { btn.disabled = false; renderForecast(); toast('No single move clears these storms. Try more free hours, a higher pace, or a later deadline.'); return; }
+    for (const fx of moved) { const t = S.tasks.find(x => x.id === fx.task); if (t) t.lock = fx.to; }
+    sel = null; changed(true);
+    toast(`Moved ${moved.length} ${moved.length === 1 ? 'task' : 'tasks'} to clear the storms (${before} before).`, () => { for (const [id, l] of prevLocks) { const t = S.tasks.find(x => x.id === id); if (t) t.lock = l; } changed(true); });
+  }
+  $('clear-all').addEventListener('click', clearAll);
+
+  // ---------- share link: the whole plan lives in the link, nothing is uploaded ----------
+  const b64u = bytes => { let x = ''; for (let i = 0; i < bytes.length; i++) x += String.fromCharCode(bytes[i]); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = str => { const x = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(x, c => c.charCodeAt(0)); };
+  async function packPlan(obj) {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    try { if (typeof CompressionStream === 'function') { const buf = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'z' + b64u(buf); } } catch (e) { /* fall back to plain */ }
+    return 'j' + b64u(raw);
+  }
+  async function unpackPlan(str) {
+    if (str.length > 200000) throw new Error('too long');
+    let bytes = unb64u(str.slice(1));
+    if (str[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else if (str[0] !== 'j') throw new Error('kind');
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  $('share-link').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    const link = location.origin + location.pathname + '#plan=' + await packPlan(window.CrewcastApp.data());
+    await copyText(link, btn, 'Copy share link');
+    say('Share link ready. Whoever opens it gets their own copy of this plan; nothing is uploaded.');
+  });
+  let sharedPlan = null;
+  const clearHash = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } };
+  async function checkShared() {
+    const h = location.hash || '';
+    if (!h.startsWith('#plan=')) return;
+    try {
+      sharedPlan = cleanState(await unpackPlan(h.slice(6)));
+      $('shared-text').innerHTML = `<b>Someone shared a plan with you:</b> ${esc(sharedPlan.project || 'an untitled project')}, ${sharedPlan.members.length} ${sharedPlan.members.length === 1 ? 'person' : 'people'} and ${sharedPlan.tasks.length} ${sharedPlan.tasks.length === 1 ? 'task' : 'tasks'}. Opening it replaces the plan on this screen, and Undo brings yours back.`;
+      $('shared').hidden = false;
+      const pl = $('planner'); if (pl && pl.scrollIntoView) pl.scrollIntoView({ block: 'start' });
+    } catch (e) { clearHash(); say('That share link is broken or cut short.'); }
+  }
+  $('shared-open').addEventListener('click', () => {
+    if (!sharedPlan) return;
+    resetShift(); S = { ...sharedPlan, tab: 'team', view: 'forecast', day: 0, sample: '' };
+    sharedPlan = null; $('shared').hidden = true; clearHash();
+    plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); setView('forecast');
+    say('Opened the shared plan. It is your own copy now.');
+  });
+  $('shared-keep').addEventListener('click', () => { sharedPlan = null; $('shared').hidden = true; clearHash(); });
+
+  // ---------- calendar file ----------
+  let calWho = '';
+  function renderCal() {
+    $('cal-pills').innerHTML = [['', 'Everyone', '']].concat(S.members.filter(m => !m.away).map(m => [m.id, m.name || 'Unnamed', colorOf(m.id)])).map(([id, l, c]) => `<button type="button" role="radio" data-cal="${esc(id)}" aria-checked="${calWho === id}"${c ? ` style="--mc:${c}"` : ''}>${c ? '<i class="dot" aria-hidden="true"></i>' : ''}${esc(l)}</button>`).join('');
+  }
+  function icsText(who) {
+    const { sim } = plan;
+    const icsEsc = x => String(x).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const fold = l => { const out = []; while (l.length > 73) { out.push(l.slice(0, 73)); l = ' ' + l.slice(73); } out.push(l); return out.join('\r\n'); };
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const dd = x => x.replace(/-/g, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Crewcast//Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc('Crewcast: ' + (S.project || 'our project'))];
+    let n = 0;
+    const ev = (date, title, desc) => { n++; lines.push('BEGIN:VEVENT', `UID:crewcast-${dd(date)}-${n}-${Math.random().toString(36).slice(2, 8)}@crewcast`, 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + dd(date), 'DTEND;VALUE=DATE:' + dd(FL.addDays(date, 1)), 'SUMMARY:' + icsEsc(title), 'DESCRIPTION:' + icsEsc(desc), 'TRANSP:TRANSPARENT', 'END:VEVENT'); };
+    for (const t of FL.orderTasks(plan.st.tasks)) {
+      const r = sim.tasks[t.id]; if (!r || !r.member || (who && r.member !== who)) continue;
+      const nm = nameOf(r.member), pre = who ? '' : nm + ': ';
+      for (const [d, h] of sim.alloc[t.id] || []) ev(FL.addDays(S.start, d), `${pre}${t.title} (${fmtH(h)})`, `${S.project || 'Crewcast plan'}. Work session planned by Crewcast.`);
+      ev(t.due, `Due: ${t.title}${who ? '' : ' (' + nm + ')'}`, `${S.project || 'Crewcast plan'}. Deadline.`);
+    }
+    lines.push('END:VCALENDAR');
+    return { text: lines.map(fold).join('\r\n') + '\r\n', events: n };
+  }
+  $('cal-go').addEventListener('click', () => { const c = $('cal'); c.hidden = !c.hidden; $('cal-go').setAttribute('aria-expanded', String(!c.hidden)); if (!c.hidden) renderCal(); });
+  $('cal-pills').addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (!b) return; calWho = b.dataset.cal; renderCal(); });
+  $('cal-dl').addEventListener('click', () => {
+    if (!plan) return;
+    if (calWho && !S.members.some(m => m.id === calWho)) calWho = '';
+    const { text, events } = icsText(calWho);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+    a.download = 'crewcast-' + (calWho ? nameOf(calWho) : 'team').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.ics';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    say(`Saved ${events} calendar ${events === 1 ? 'event' : 'events'}. Open the file to add them to your calendar.`);
+    $('cal').dataset.last = text;
+  });
+  $('print').addEventListener('click', () => { if (window.print) window.print(); });
+
+  // ---------- keyboard ----------
+  let helpFrom = null;
+  function openHelp() { helpFrom = document.activeElement; $('help').hidden = false; $('help-close').focus(); }
+  function closeHelp() { $('help').hidden = true; if (helpFrom && helpFrom.focus) helpFrom.focus(); }
+  $('help-go').addEventListener('click', openHelp);
+  $('help-close').addEventListener('click', closeHelp);
+  $('help').addEventListener('click', e => { if (e.target.id === 'help') closeHelp(); });
+  document.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable);
+    if (!$('help').hidden) { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeHelp(); } return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+      if (typing && tag !== 'SELECT' && e.target.type !== 'range') return;
+      e.preventDefault(); if (e.key === 'y' || e.shiftKey) redo(); else undo(); return;
+    }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const views = ['forecast', 'overview', 'timeline', 'today', 'proof'];
+    if (/^[1-5]$/.test(e.key)) { setView(views[+e.key - 1]); }
+    else if (e.key === '?') { e.preventDefault(); openHelp(); }
+    else if (e.key === 's' || e.key === 'S') { if (!$('clear-all').hidden) clearAll(); }
+    else if (S.view === 'today' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const b = $(e.key === 'ArrowLeft' ? 'day-prev' : 'day-next'); if (!b.disabled) b.click(); }
+  });
 
   // ---------- benchmark ----------
   $('bench-go').addEventListener('click', () => {
@@ -687,4 +1008,6 @@
 
   // ---------- start ----------
   renderProject(); renderTeam(); renderTasks(); setTab(S.tab || 'team'); setView(S.view || 'forecast'); replan();
+  record(); hist.t = 0;
+  checkShared();
 }

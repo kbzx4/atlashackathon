@@ -217,6 +217,11 @@ th{text-align:left;font-size:12px;color:var(--dim);font-weight:600;padding:6px 8
 td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top}
 #assign td:nth-child(3),#assign td:nth-child(4){white-space:nowrap}
 .todo li .dim{white-space:nowrap}
+ul.ticks{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+ul.ticks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}
+button.tick{width:22px;height:22px;min-height:22px;padding:0;border-radius:7px;background:rgba(0,0,0,.3);border:1.5px solid color-mix(in srgb,var(--mc) 70%,#fff);box-shadow:none}
+button.tick:hover{transform:none;background:color-mix(in srgb,var(--mc) 30%,transparent);box-shadow:none}
+button.tick:hover::after,button.tick.on::after{content:"";display:block;width:6px;height:11px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 td.why{color:var(--mute);font-size:13px}
 tr.bad td:first-child{box-shadow:inset 3px 0 var(--bad)}
 tr.moved td{animation:flashrow 1.8s ease-out}
@@ -269,6 +274,89 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 @media(max-width:1060px){#pill.show{display:inline-flex}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.herocard{transform:none}}
 
+
+/* sliders */
+input[type=range].range{-webkit-appearance:none;appearance:none;width:100%;height:30px;min-height:30px;padding:0;margin:0;background:transparent;border:0;box-shadow:none;cursor:pointer;--p:50%}
+input[type=range].range:focus{background:transparent;box-shadow:none}
+.range::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:linear-gradient(90deg,var(--cyan2),var(--cyan) var(--p),rgba(255,255,255,.12) var(--p))}
+.range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(34,211,238,.28),0 4px 12px rgba(0,0,0,.55);transition:transform .15s,box-shadow .2s}
+.range:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.range:active::-webkit-slider-thumb{transform:scale(1.15);box-shadow:0 0 0 8px rgba(34,211,238,.25),0 4px 12px rgba(0,0,0,.55)}
+.range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--cyan2),0 4px 12px rgba(0,0,0,.55)}
+.range::-moz-range-track{height:8px;border-radius:999px;background:rgba(255,255,255,.12)}
+.range::-moz-range-progress{height:8px;border-radius:999px;background:linear-gradient(90deg,var(--cyan2),var(--cyan))}
+.range::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(34,211,238,.28),0 4px 12px rgba(0,0,0,.55)}
+.range.violet{--a:#a78bfa}.range.violet::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c4b5fd,#a78bfa var(--p),rgba(255,255,255,.12) var(--p))}.range.violet::-moz-range-progress{background:linear-gradient(90deg,#c4b5fd,#a78bfa)}.range.violet::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(167,139,250,.3),0 4px 12px rgba(0,0,0,.55)}
+.range.green::-webkit-slider-runnable-track{background:linear-gradient(90deg,#6ee7b7,#34d399 var(--p),rgba(255,255,255,.12) var(--p))}.range.green::-moz-range-progress{background:linear-gradient(90deg,#6ee7b7,#34d399)}.range.green::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(52,211,153,.3),0 4px 12px rgba(0,0,0,.55)}
+.sl{gap:2px}
+.sl-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sl-top output{font-family:Sora;font-weight:700;font-size:14px;color:var(--ink);white-space:nowrap}
+.sl-top output small{font-family:Inter;font-weight:500;font-size:12px;color:var(--mute);margin-left:4px}
+.sl-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:-2px}
+.sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
+@media(max-width:420px){.sliders{grid-template-columns:1fr}}
+/* pill toggles */
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);border-radius:999px}
+.seg button{min-height:34px;padding:4px 14px;font-size:13px;font-weight:600;border-radius:999px;background:transparent;color:var(--mute);box-shadow:none;border:1px solid transparent}
+.seg button:hover{transform:none;color:var(--ink);background:rgba(255,255,255,.06);box-shadow:none}
+.seg button[aria-checked=true],.seg button[aria-pressed=true]{color:#04121a;background:linear-gradient(135deg,var(--cyan2),var(--cyan));box-shadow:0 4px 14px -6px rgba(34,211,238,.8)}
+.seg button .ct{font-weight:700;font-size:11px;opacity:.75;margin-left:2px}
+.seg.small button{min-height:30px;padding:3px 11px;font-size:12.5px}
+.seg .dot{width:8px;height:8px;border-radius:50%;background:var(--mc);display:inline-block;margin-right:2px}
+.seg button[aria-pressed=true] .dot{background:#04121a}
+.modes{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.07)}
+.modes .mh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.modes .mh b{font-size:14px}
+#mode-note{font-size:13px;color:var(--mute)}
+.focusbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.focusbar .lab{margin:0}
+/* task progress */
+.task .av{background:linear-gradient(0deg,var(--mc) var(--done,0%),color-mix(in srgb,var(--mc) 32%,transparent) var(--done,0%));box-shadow:none}
+.focusbar .clearall{margin-left:auto}
+.dows button{min-width:38px;padding:3px 8px}
+.whatif{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.07)}
+.whatif.on{border-color:rgba(251,191,36,.45);background:linear-gradient(135deg,rgba(251,191,36,.10),rgba(0,0,0,.2))}
+.whatif .actions{justify-content:flex-end}
+.range.amber::-webkit-slider-runnable-track{background:linear-gradient(90deg,rgba(255,255,255,.12) 0 50%,rgba(255,255,255,.12) 50%)}
+.range.amber::-webkit-slider-thumb{background:#fde68a;box-shadow:0 0 0 5px rgba(251,191,36,.3),0 4px 12px rgba(0,0,0,.55)}
+.range.amber::-moz-range-progress{background:transparent}
+.range.amber::-moz-range-thumb{background:#fde68a}
+.task.done .sname{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.35);color:var(--mute)}
+.task.done{opacity:.78}
+#tasks.f-open .task.done,#tasks.f-done .task:not(.done){display:none}
+.pbar{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34d399,#6ee7b7);transition:width .4s}
+.listhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.listhead .hint{white-space:nowrap}
+/* tools */
+.tools{display:flex;gap:6px;align-items:center;margin-left:auto}
+.tools button{min-height:36px;padding:4px 12px;font-size:13px}
+.tools svg{width:16px;height:16px}
+button.clearall{background:linear-gradient(135deg,#c4b5fd,#a78bfa 55%,#7c3aed);color:#0b0620;box-shadow:0 8px 24px -8px rgba(167,139,250,.7),0 1px 0 rgba(255,255,255,.5) inset;min-height:38px;padding:6px 14px;font-size:14px}
+button.clearall:hover{box-shadow:0 12px 30px -8px rgba(167,139,250,.85),0 1px 0 rgba(255,255,255,.5) inset}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:16px;margin-bottom:16px;background:linear-gradient(135deg,rgba(34,211,238,.14),rgba(167,139,250,.14));border:1px solid rgba(34,211,238,.35)}
+.banner p{flex:1 1 260px;font-size:14.5px}.banner b{font-family:Sora}
+.cal{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07)}
+/* help dialog */
+#help{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(3,5,15,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px}
+#help .glass{max-width:440px;width:100%;padding:22px;background:linear-gradient(180deg,rgba(22,30,80,.96),rgba(12,17,50,.96))}
+#help h3{margin-bottom:14px}
+#help dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0 0 18px;font-size:14px}
+#help dt{white-space:nowrap}#help dd{margin:0;color:var(--mute)}
+kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;color:var(--ink)}
+/* confetti */
+.confetti{position:fixed;top:0;left:0;width:8px;height:12px;border-radius:2px;z-index:70;pointer-events:none;animation:conf 1.4s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes conf{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+/* print */
+@media print{
+  body{background:#fff;color:#000}body::before{display:none}
+  nav,.hero,#how,#proof,footer,.panel,#teambar,.views,.actions,.tools,#pill,#toast,.modes,.focusbar,#storm,#help,.sechead p,#plan-time,.banner{display:none!important}
+  .planner{display:block}.glass{background:none;border:0;box-shadow:none;backdrop-filter:none}
+  .view[hidden]{display:flex!important}#view-proof{display:none!important}
+  .kpi,.todo,#flags li{background:#fff;border-color:#ccc;color:#000}.kpi span,.muted,.hint,.dim,td.why{color:#333}
+  .tile{border-color:#ccc}.tile small{color:#000}
+  section.band{padding:0}h2{font-size:22px}
+}
 /* team bar */
 .authnav{min-height:38px;padding:6px 14px;font-size:14px}
 .authnav.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
@@ -331,6 +419,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 <main>
 <section class="band" id="planner"><div class="wrap">
   <div class="sechead"><div><span class="eyebrow">The planner</span><h2>Your crew, your week, your forecast</h2></div><p class="muted">Change anything on the left and the plan and forecast on the right update instantly. The sample crew is made up; load your own on the Project tab.</p></div>
+  <div class="banner" id="shared" hidden role="region" aria-label="Shared plan"><p id="shared-text"></p><button type="button" id="shared-open">Open it</button><button type="button" class="ghost" id="shared-keep">Keep mine</button></div>
   <div class="planner">
     <section class="glass panel" aria-label="Your project">
       <div id="teambar" class="teambar" hidden aria-live="polite"></div>
@@ -354,7 +443,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
           <label class="grow">Plan starts<input id="p-start" type="date"></label>
           <label class="grow">Final deadline<input id="p-deadline" type="date"></label>
         </div>
-        <label>Safety buffer <output id="p-factor-out"></output><input id="p-factor" type="range" min="1" max="2" step="0.1"></label>
+        <label class="sl" for="p-factor"><span class="sl-top">Safety buffer<output id="p-factor-out"></output></span><input id="p-factor" class="range violet" type="range" min="1" max="2" step="0.1"><span class="sl-ends" aria-hidden="true"><span>Trust our estimates</span><span>Double everything</span></span></label>
         <p class="hint">Students in one study expected a thesis to take 33.9 days and needed 55.5 (Buehler, Griffin and Ross, 1994). Every estimate is multiplied by this buffer.</p>
         <div class="card" style="padding:14px">
           <label>Paste your to-do list, one task per line<textarea id="parse-text" maxlength="4000" placeholder="Make the poster 3h by Monday&#10;Write the report, 4 hours, 22 Dec&#10;Code the arduino alarm in 5 days&#10;Rehearse the pitch 45 min tomorrow"></textarea></label>
@@ -372,6 +461,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
         <div class="actions">
           <button type="button" class="ghost" id="export">Save project file</button>
           <label class="btn ghost" for="import-file" style="flex-direction:row;font-size:15px;color:var(--ink)">Open file<input type="file" id="import-file" accept=".json,application/json"></label>
+          <button type="button" class="ghost" id="share-link">Copy share link</button>
           <button type="button" class="ghost danger" id="clear">Start empty</button>
         </div>
       </div>
@@ -383,6 +473,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
       </div>
 
       <div class="pane" id="pane-tasks" hidden>
+        <div class="listhead"><div class="seg small" id="task-filter" role="radiogroup" aria-label="Show tasks"></div><span class="hint" id="task-progress"></span></div>
         <div id="tasks"></div>
         <button type="button" id="add-task">Add a task</button>
         <p class="hint" style="margin-top:10px">Set "Who" only when a task must go to one person. Fill "Done h" as you work and the forecast updates.</p>
@@ -405,6 +496,10 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
           <p id="compare"></p>
         </div>
       </div>
+      <div class="modes" id="modes">
+        <div class="mh"><b>Plan style</b><div class="seg" id="mode-pills" role="radiogroup" aria-label="Plan style"></div></div>
+        <p id="mode-note"></p>
+      </div>
       <div id="plan-empty" hidden><b>Your forecast appears here.</b><p class="muted" style="margin-top:6px">Add at least one teammate and one task, or pick a sample crew on the Project tab.</p></div>
 
       <div class="views" role="tablist" aria-label="Plan views">
@@ -417,6 +512,8 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 
       <div class="view" id="view-forecast">
         <div class="vh"><h3>Workload forecast</h3><span class="hint" id="fc-note"></span></div>
+        <div class="focusbar"><span class="lab">Show</span><div class="seg small" id="focus-pills" role="radiogroup" aria-label="Show forecast for"></div><button type="button" class="clearall" id="clear-all" hidden>Clear all storms</button></div>
+        <div class="whatif" id="whatif"><label class="sl" for="wi-shift"><span class="sl-top">What if every deadline moved?<output id="wi-shift-out">No change</output></span><input type="range" class="range amber" id="wi-shift" min="-5" max="5" step="1" value="0"><span class="sl-ends" aria-hidden="true"><span>5 days earlier</span><span>5 days later</span></span></label><div class="actions" id="wi-actions" hidden><span class="hint" id="wi-note" style="margin-right:auto"></span><button type="button" class="ghost" id="wi-reset">Back to real dates</button><button type="button" id="wi-apply">Use these dates</button></div></div>
         <div class="fcwrap"><div class="fc" id="fc"></div></div>
         <div class="legend" id="legend"></div>
         <div id="storm" hidden></div>
@@ -438,7 +535,8 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
       <div class="view" id="view-today" hidden>
         <div class="daynav"><button type="button" class="ghost" id="day-prev" aria-label="Previous day">←</button><b id="day-label"></b><button type="button" class="ghost" id="day-next" aria-label="Next day">→</button></div>
         <div class="todos" id="today"></div>
-        <div class="actions"><button type="button" class="ghost" id="copy-today">Copy this day's list</button><button type="button" class="ghost" id="coach-go">Write a team message</button></div>
+        <div class="actions"><button type="button" class="ghost" id="copy-today">Copy this day's list</button><button type="button" class="ghost" id="coach-go">Write a team message</button><button type="button" class="ghost" id="cal-go" aria-expanded="false">Add to calendar</button></div>
+        <div class="cal" id="cal" hidden><span class="lab" style="margin:0">Download a calendar file with each work session and deadline</span><div class="seg small" id="cal-pills" role="radiogroup" aria-label="Calendar for"></div><div class="actions"><button type="button" id="cal-dl">Download .ics</button><span class="hint">Opens in Google Calendar, Apple Calendar or Outlook.</span></div></div>
         <p id="coach-out" aria-live="polite"></p>
       </div>
 
@@ -448,7 +546,9 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
         <div id="bench"></div>
       </div>
 
-      <div class="actions"><button type="button" class="ghost" id="copy">Copy plan for the group chat</button><span class="hint" id="busy" hidden>Updating…</span></div>
+      <div class="actions"><button type="button" class="ghost" id="copy">Copy plan for the group chat</button><button type="button" class="ghost" id="print">Print</button><span class="hint" id="busy" hidden>Updating…</span>
+        <div class="tools" role="group" aria-label="History"><button type="button" class="ghost" id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Undo</button><button type="button" class="ghost" id="redo" disabled title="Redo (Ctrl+Shift+Z)">Redo<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ghost" id="help-go" aria-label="Keyboard shortcuts">?</button></div>
+      </div>
       <div id="copy-box" hidden><textarea id="copy-out" readonly aria-label="Text to copy"></textarea></div>
       <p class="hint" id="plan-time"></p>
     </section>
@@ -456,7 +556,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 </div></section>
 
 <section class="band" id="how"><div class="wrap">
-  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four engines, one tap</h2></div><p class="muted">No cloud, no account. Everything below runs in plain JavaScript on your phone or laptop, in well under a second.</p></div>
+  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four engines, one tap</h2></div><p class="muted">No account needed: everything below runs in plain JavaScript on your phone or laptop, in well under a second. Sign in with Google only when you want to plan live with your crew.</p></div>
   <div class="how">
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></div><h3>Fair split</h3><p>A greedy start, then hundreds of task moves and swaps, scored on lateness, skill fit and how evenly the load is spread.</p></div>
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Real days</h3><p>Each task is laid onto each person's free hours, school days and weekends, around exams, in the right order.</p></div>
@@ -478,6 +578,9 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 
 <footer><div class="wrap">Crewcast, made for the ATLAS Hackathon 2026, topic MG4 Team Workload Balancer. Sample crews and names are made up. Nothing you type leaves your device unless you sign in and share it with your team.</div></footer>
 
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title"><div class="glass"><h3 id="help-title">Keyboard shortcuts</h3>
+  <dl><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Forecast, who does what, timeline, day plan, proof</dd><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last change</dd><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd><dt><kbd>S</kbd></dt><dd>Clear all storms</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next day in the day plan</dd><dt><kbd>?</kbd></dt><dd>Show this list</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl>
+  <button type="button" id="help-close">Got it</button></div></div>
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;storms ↓</button>
 

@@ -20,9 +20,16 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 - **Paste a to-do list.** Plain lines like "Make the poster 3h by Monday" become tasks. Hours and dates are read with rules, and the skill is guessed by a small Naive Bayes model trained on 594 example school tasks (34 of 35 unseen test tasks right).
 - **Day plan and team message.** Each person's tasks for any day, plus a ready message for the group chat.
 - **Proof tab.** Generates random school teams in your browser and compares Crewcast with "best person for each task" and "whoever volunteers first".
-- Save and open project files (JSON), keyboard and screen-reader friendly, reduced-motion support, phone layout.
+- **Plan styles.** A pill toggle re-plans the same crew four ways: Balanced, Even load, Experts first, or Grow skills (people get tasks in the skill they want to learn).
+- **Sliders for real life.** Free hours on school days and weekends, a pace (velocity) slider for people who usually take longer or work faster than estimates, weekly busy days (tuition every Tuesday), and a progress slider plus To do / Doing / Done pills on every task.
+- **Clear all storms.** One tap searches move by move until the forecast is clear, then shows what moved, with Undo.
+- **What-if deadlines.** Drag every deadline up to five days earlier or later and watch the forecast change before you commit.
+- **Undo and redo** for every change (Ctrl+Z, Ctrl+Shift+Z), and keyboard shortcuts (press ?).
+- **Share without an account.** "Copy share link" packs the whole plan into the link itself (compressed, nothing uploaded); opening it offers to load a copy.
+- **Calendar file.** Download each person's work sessions and deadlines as an .ics file for Google Calendar, Apple Calendar or Outlook.
+- Save and open project files (JSON), print view, keyboard and screen-reader friendly, reduced-motion support, phone layout.
 
-Everything runs in the browser. There is no server, no login and no data leaves the device.
+Everything runs in the browser, with no account needed. Signing in is optional: it only turns on live team sharing (below). Signed out, no data leaves the device.
 
 ## Results (1,000 simulated teams, seeded)
 
@@ -38,7 +45,7 @@ Storm days per team on the same kind of teams (100 replays per plan): best perso
 
 ## Plan together (optional sign-in)
 
-Crewcast works with no account. If `firebase-config.js` holds a Firebase web config, a team bar appears:
+Crewcast works with no account. With the Firebase web config in `firebase-config.js` (the live site has one), a team bar appears in the planner:
 
 - **Sign in with Google**, then **Share this plan** to make a team. You get an 8-character code and an invite link (`?join=CODE`).
 - Teammates sign in and **Join** with the code. Every change to the crew, tasks or dates reaches everyone in the team within a second, with a note saying who changed it.
@@ -53,7 +60,9 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 - `engine.js`: planning engine (pure functions, also runs in Node).
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
-- `tests/`: engine tests, page tests (jsdom), classifier accuracy test, and the simulation experiment.
+- `sync-core.js`, `sync-ui.js`, `sync.js`, `firebase-config.js`: optional Google sign-in and live team sync (Firebase Auth and Firestore, loaded only when a config is present).
+- `firestore.rules`, `firebase.json`: the security rules and the emulator setup used by the sync tests.
+- `tests/`: engine tests, page and feature tests (jsdom), team sync tests, classifier accuracy test, and the simulation experiments.
 
 ## Run the tests
 
@@ -63,4 +72,10 @@ node tests/test_engine2.js
 node tests/test_model.js
 npm install jsdom && node tests/test_page.js
 node tests/storm_experiment.js 200
+node tests/test_engine3.js
+node tests/test_features.js
+node tests/test_sync_ui.js
+# Needs Java and the Firebase emulator:
+npm install firebase firebase-tools@14
+npx firebase emulators:exec --only firestore,auth --project demo-crewcast "node tests/sync_emulator.mjs"
 ```
