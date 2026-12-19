@@ -27,9 +27,9 @@ function memoryBackend() {
 }
 function page(url) {
   let html = fs.readFileSync(dir + 'index.html', 'utf8');
-  for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'firebase-config.js', 'sync-core.js', 'sync-ui.js'])
-    html = html.replace(`<script src="${f}"></script>`, '<script>' + (f === 'firebase-config.js' ? 'window.CREWCAST_FIREBASE = null;' : fs.readFileSync(dir + f, 'utf8')) + '</script>');
-  html = html.replace('<script type="module" src="sync.js"></script>', '').replace(/<link[^>]+fonts[^>]+>/g, '');
+  for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'firebase-config.js', 'sync-core.js', 'sync-ui.js'])
+    html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + (f === 'firebase-config.js' ? 'window.CREWCAST_FIREBASE = null;' : fs.readFileSync(dir + f, 'utf8')) + '</script>');
+  html = html.replace(/<script type="module" src="sync\.js(\?v=[^"]*)?"><\/script>/, '').replace(/<link[^>]+fonts[^>]+>/g, '');
   const errors = [];
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url, beforeParse(w) { w.addEventListener('error', e => errors.push(e.message)); w.HTMLCanvasElement.prototype.getContext = () => null; w.navigator.clipboard = { writeText: async t => { w.__copied = t; } }; } });
   return { w: dom.window, d: dom.window.document, errors };

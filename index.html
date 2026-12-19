@@ -149,9 +149,9 @@ details.card .body{display:flex;flex-direction:column;gap:12px;padding:2px 14px 
 @keyframes open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .lab{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:500}
 .skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
-button.skill{min-height:42px;padding:6px 10px;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(255,255,255,.1);border-radius:11px;justify-content:space-between;font-weight:500;font-size:13.5px;box-shadow:none}
+button.skill{min-height:42px;padding:6px 8px;gap:6px;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(255,255,255,.1);border-radius:11px;justify-content:space-between;font-weight:500;font-size:13.5px;box-shadow:none}
 button.skill:hover{transform:none;background:rgba(255,255,255,.07);box-shadow:none}
-.skill i{display:inline-flex;gap:3px}.skill i b{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.15);transition:background .2s,box-shadow .2s}
+.skill i{display:inline-flex;gap:2px;flex:none}.skill i b{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.15);transition:background .2s,box-shadow .2s}
 .skill i b.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
 .skill.lv3{border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.08)}
 .skill.lv0 span{color:var(--dim)}
@@ -203,6 +203,7 @@ button.chip{min-height:34px;padding:4px 12px;font-size:13px;background:rgba(251,
 ul#flags{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
 #flags li{padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-left:4px solid var(--ok);font-size:14.5px}
 #flags li.bad{border-left-color:var(--bad)}#flags li.warn{border-left-color:var(--warn)}#flags li.storm{border-left-color:var(--storm)}
+#flags li.info{border-left-color:var(--cyan)}
 .load{display:grid;grid-template-columns:minmax(80px,150px) minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:10px}
 .lname{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lname i{width:9px;height:9px;border-radius:50%;background:var(--mc);flex:none}
@@ -255,6 +256,9 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 @media(max-width:960px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.how{grid-template-columns:1fr}}
 .how .glass{padding:20px}
+.how.three{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+@media(max-width:960px){.how.three{grid-template-columns:1fr}}
+.how.three .glass{cursor:pointer;transition:transform .25s,box-shadow .25s}.how.three .glass:hover{transform:translateY(-3px);box-shadow:0 22px 50px -20px rgba(34,211,238,.45)}
 .how .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.25),rgba(167,139,250,.25));border:1px solid rgba(255,255,255,.12);margin-bottom:14px}
 .how .ic svg{width:24px;height:24px}
 .how h3{margin-bottom:6px}.how p{color:var(--mute);font-size:14.5px}
@@ -317,6 +321,9 @@ input[type=range].range:focus{background:transparent;box-shadow:none}
 .whatif{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.07)}
 .whatif.on{border-color:rgba(251,191,36,.45);background:linear-gradient(135deg,rgba(251,191,36,.10),rgba(0,0,0,.2))}
 .whatif .actions{justify-content:flex-end}
+.whatif .actions .hint{flex:1 1 100%;margin:0!important}
+.cal .seg,.focusbar .seg{align-self:flex-start}
+button.skill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .range.amber::-webkit-slider-runnable-track{background:linear-gradient(90deg,rgba(255,255,255,.12) 0 50%,rgba(255,255,255,.12) 50%)}
 .range.amber::-webkit-slider-thumb{background:#fde68a;box-shadow:0 0 0 5px rgba(251,191,36,.3),0 4px 12px rgba(0,0,0,.55)}
 .range.amber::-moz-range-progress{background:transparent}
@@ -357,6 +364,26 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
   .tile{border-color:#ccc}.tile small{color:#000}
   section.band{padding:0}h2{font-size:22px}
 }
+
+/* burndown + daily load */
+.burn{margin-top:8px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px 6px}
+.burn svg{width:100%;height:auto;display:block;overflow:visible}
+.burn .ax{stroke:rgba(255,255,255,.12);stroke-width:1}
+.burn text{fill:var(--dim);font:600 10px Inter,sans-serif}
+.burn .ideal{stroke:rgba(255,255,255,.35);stroke-width:1.6;stroke-dasharray:5 5;fill:none}
+.burn .plan{stroke:url(#g-burn);stroke-width:3;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.burn .area{fill:url(#g-burna)}
+.burn .dl{stroke:var(--bolt);stroke-width:1;stroke-dasharray:2 3;opacity:.6}
+.burn .key{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px;flex-wrap:wrap}
+.burn .key i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px;background:linear-gradient(90deg,var(--cyan2),var(--storm))}
+.burn .key i.dash{background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 5px,transparent 5px 9px)}
+.dly{display:grid;grid-template-columns:minmax(70px,110px) minmax(0,1fr);gap:10px;align-items:end;margin-bottom:8px}
+.dly .lname{align-self:center}
+.dbars{display:grid;grid-template-columns:repeat(var(--n),minmax(6px,1fr));grid-template-rows:34px;gap:3px;height:34px;align-items:end}
+.dbars i{display:block;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 100%,#fff 20%),var(--mc));min-height:2px;opacity:.9}
+.dbars i.over{background:linear-gradient(180deg,#fda4af,#e11d48)}
+.dbars i.zero{background:rgba(255,255,255,.08)}
+.dbars i.off{background:repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 3px,transparent 3px 6px);height:100%!important}
 /* team bar */
 .authnav{min-height:38px;padding:6px 14px;font-size:14px}
 .authnav.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
@@ -375,6 +402,181 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
 .tb-err{flex-basis:100%;margin:0;color:#fda4af;font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion: reduce){.tb-dot{animation:none}}
+/* ===== motion: sliding highlights, ripples, entrances ===== */
+.glides{position:relative;isolation:isolate}
+.glides>.thumb{position:absolute;left:0;top:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;transition:transform .5s cubic-bezier(.34,1.42,.5,1),width .5s cubic-bezier(.34,1.42,.5,1),height .35s,opacity .2s;will-change:transform,width}
+.seg.glides>.thumb{border-radius:999px;background:linear-gradient(135deg,var(--cyan2),var(--cyan));box-shadow:0 6px 18px -6px rgba(34,211,238,.85),0 1px 0 rgba(255,255,255,.55) inset}
+.seg.glides>.thumb[style*="--tc"]{background:linear-gradient(135deg,#fff,var(--tc) 70%);box-shadow:0 6px 18px -6px var(--tc)}
+.seg.glides>button[aria-checked=true],.seg.glides>button[aria-pressed=true]{background:transparent;box-shadow:none;color:#04121a}
+.seg.glides>button{transition:color .3s,transform .15s}
+.tabs.glides>.thumb{border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.07));box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 6px 16px -6px rgba(0,0,0,.6)}
+.tabs.glides>button[aria-selected=true]{background:transparent;box-shadow:none}
+.views.glides>.thumb{border-radius:10px;background:linear-gradient(180deg,rgba(34,211,238,.28),rgba(34,211,238,.1));box-shadow:0 0 0 1px rgba(34,211,238,.45) inset,0 6px 20px -8px rgba(34,211,238,.6)}
+.views.glides>button[aria-selected=true]{background:transparent;box-shadow:none}
+.seg button:active,.tabs button:active,.views button:active{transform:scale(.94)}
+button.rippling,.btn.rippling{overflow:hidden}
+.rip{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.45),rgba(255,255,255,0) 70%);transform:scale(0);opacity:1;pointer-events:none;animation:rip .6s ease-out forwards;z-index:2}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.enter{animation:enter .42s cubic-bezier(.2,.9,.3,1) both}
+@keyframes enter{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.enter .pcard,.enter .attn li,.enter .mytask,.enter .xcheck li,.enter .cday{animation:enter .45s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i,0)*55ms)}
+.bump{animation:bump .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes bump{30%{transform:scale(1.25)}}
+.tile.changed{animation:tilepop .7s cubic-bezier(.34,1.56,.64,1)}
+.tile.changed.to-clear{animation:tilepop .7s cubic-bezier(.34,1.56,.64,1),clearglow 1.2s ease-out}
+.tile.changed.to-storm{animation:tilepop .7s cubic-bezier(.34,1.56,.64,1),stormglow 1.2s ease-out}
+@keyframes tilepop{0%{transform:scale(.7) rotate(-6deg);opacity:.4}60%{transform:scale(1.12) rotate(2deg)}100%{transform:none;opacity:1}}
+@keyframes clearglow{0%{box-shadow:0 0 0 0 rgba(251,191,36,.8)}100%{box-shadow:0 0 0 14px rgba(251,191,36,0)}}
+@keyframes stormglow{0%{box-shadow:0 0 0 0 rgba(167,139,250,.9)}100%{box-shadow:0 0 0 14px rgba(167,139,250,0)}}
+.glass,.pcard,.mytask{background-image:radial-gradient(420px circle at var(--mx,-999px) var(--my,-999px),rgba(255,255,255,.06),transparent 45%),linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.035))}
+.load .fill,.meter span,.pbar i{transition:width .7s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion:reduce){.glides>.thumb,.load .fill,.meter span,.pbar i{transition:none}.enter,.bump,.tile.changed,.rip{animation:none}}
+button.small{min-height:32px;padding:4px 12px;font-size:13px;border-radius:10px}
+
+/* ===== mode switch ===== */
+.rolebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px}
+.seg.roles{padding:5px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.1);box-shadow:0 10px 30px -14px rgba(0,0,0,.8)}
+.seg.roles button{min-height:44px;padding:6px 20px;font-size:15px;gap:8px}
+.seg.roles button svg{width:18px;height:18px}
+.rbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;animation:pulse 2s infinite}
+.rolebar .hint{flex:1 1 240px}
+.rolev{padding:22px;margin-bottom:8px}
+.rolev h3{font-size:22px}
+.rolev h4{font-family:Sora;font-size:16px;font-weight:600;margin:0}
+.rolev .mh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.rolev .count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;margin-left:6px;vertical-align:2px}
+.rolev .av,#experts .av{grid-row:auto;flex:none;width:30px;height:30px;border-radius:10px;font-size:13px;display:inline-grid;place-items:center}
+.rolev .av.big{width:46px;height:46px;border-radius:14px;font-size:20px}
+.rolev .av.star{background:rgba(255,255,255,.1);color:var(--sun);box-shadow:none}
+.chipst{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(52,211,153,.15);color:#6ee7b7}
+.chipst::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chipst.warn{background:rgba(251,191,36,.15);color:#fcd34d}.chipst.storm{background:rgba(167,139,250,.2);color:#ddd6fe}.chipst.bad{background:rgba(251,113,133,.16);color:#fda4af}.chipst.off{background:rgba(255,255,255,.08);color:var(--mute)}
+.v-storm{color:#c4b5fd}.v-ok{color:#6ee7b7}.v-req{color:#fda4af}.v-bad{color:var(--bad);font-weight:600}
+.when{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}
+q{display:block;margin-top:6px;padding:6px 10px;border-left:3px solid rgba(255,255,255,.2);border-radius:0 8px 8px 0;background:rgba(255,255,255,.04);font-style:italic;color:var(--mute);quotes:none}
+/* manager */
+.mhead{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+.mtitle .eyebrow{margin-bottom:4px}
+.mkpis{display:flex;gap:10px;flex-wrap:wrap}
+.mk{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:96px;padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07)}
+.mk b{font-family:Sora;font-size:24px;line-height:1.1}.mk span{font-size:12px;color:var(--mute)}
+.mk.wide{min-width:170px}.mk .pbar{width:100%;margin-top:4px}
+.mring{--v:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--cyan2) calc(var(--v)*1%),rgba(255,255,255,.1) 0);position:relative}
+.mring::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#0d1440}
+.mring b{position:relative;z-index:1;font-size:15px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
+@media(max-width:980px){.mgrid,.cgrid{grid-template-columns:minmax(0,1fr)!important}}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.pcard{padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.09);border-top:3px solid var(--mc);display:flex;flex-direction:column;gap:9px;transition:transform .25s,box-shadow .25s}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 18px 40px -18px var(--mc)}
+.pcard header{display:flex;gap:10px;align-items:center}.pcard header b{display:block;font-family:Sora;font-size:16px}
+.meter{position:relative;height:8px;border-radius:999px;background:rgba(255,255,255,.08)}
+.meter span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--mc),#fff)}
+.s-bad .meter span{background:linear-gradient(90deg,#fb7185,#fda4af)}.s-warn .meter span{background:linear-gradient(90deg,#fbbf24,#fde68a)}
+.meter em{position:absolute;top:-3px;width:2px;height:14px;background:rgba(255,255,255,.45);border-radius:2px}
+.pmeta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)}.pmeta b{color:var(--ink)}
+.pnext{font-size:13px}
+.strip{display:flex;gap:3px}.strip .mini{flex:1;display:grid;place-items:center;height:28px;border-radius:7px;background:rgba(255,255,255,.04)}
+.strip .mini svg{width:20px;height:20px}.strip .w-storm{background:rgba(167,139,250,.25)}.strip .w-rain{background:rgba(96,165,250,.15)}
+.pact{display:flex;gap:6px;flex-wrap:wrap}
+.attn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.attn li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;padding:12px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-left:3px solid var(--edge2);font-size:14px}
+.attn li .aacts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.attn .lv-req{border-left-color:#fb7185}.attn .lv-storm{border-left-color:#a78bfa}.attn .lv-bad{border-left-color:#fb7185}.attn .lv-warn{border-left-color:#fbbf24}.attn .lv-info{border-left-color:var(--cyan)}.attn .lv-ok{border-left-color:#34d399}.attn .lv-mine{border-left-color:var(--dim)}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.feed li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+.feed .when{margin:0}.feed li.dim{display:block}
+.mfoot{margin-top:20px}
+/* crew */
+.chead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.chead .eyebrow{margin-bottom:4px}
+#me-pills button .dot{background:var(--mc)}
+.pickme{display:flex;gap:16px;align-items:center;padding:28px;border-radius:18px;background:rgba(0,0,0,.2);border:1px dashed rgba(255,255,255,.15)}
+.bigwave{font-size:38px;animation:wave 2.4s ease-in-out infinite;transform-origin:70% 70%}
+@keyframes wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(14deg)}20%{transform:rotate(-8deg)}}
+.mehead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px;border-radius:18px;margin-bottom:18px;background:linear-gradient(120deg,color-mix(in srgb,var(--mc) 22%,transparent),rgba(0,0,0,.2));border:1px solid color-mix(in srgb,var(--mc) 40%,transparent)}
+@media(max-width:820px){.mehead{grid-template-columns:auto minmax(0,1fr)}.mehead .week{grid-column:1/-1}}
+.mhi h3{font-size:24px}.mhi .hint{margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.countdown{margin-top:6px;font-size:14px}
+.week{display:flex;gap:6px;overflow-x:auto}
+.wday{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:54px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-size:11px}
+.wday span{color:var(--mute)}.wday svg{width:30px;height:30px}.wday b{font-size:11.5px}
+.wday.w-storm{background:rgba(167,139,250,.25);border-color:rgba(167,139,250,.55)}.wday.w-rain{background:rgba(96,165,250,.14)}
+.cgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+.mytasks{display:flex;flex-direction:column;gap:12px}
+.mytask{padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:10px;transition:border-color .3s}
+.mytask.st-done{border-color:rgba(52,211,153,.45)}.mytask.st-done .mt-top b{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.4)}
+.mytask.st-doing{border-color:rgba(34,211,238,.35)}
+.mt-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.mt-top b{display:block;font-size:15.5px}.mt-top .hint{display:block;margin-top:2px}
+.mt-acts{display:flex;gap:6px;flex-wrap:wrap}
+.pending{font-size:13px;color:#fcd34d;background:rgba(251,191,36,.1);padding:8px 10px;border-radius:10px}
+.reqform{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.25);animation:enter .3s both}
+.reqform input,.noteadd input{width:100%}
+.notes{display:flex;flex-direction:column;gap:6px}
+.note{font-size:13px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+.note .when{display:inline;margin-left:4px}
+.noteadd{display:flex;gap:6px}.noteadd input{min-height:36px;font-size:13.5px;padding:6px 10px}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.board li{display:grid;grid-template-columns:auto 80px minmax(0,1fr) 42px;gap:10px;align-items:center;font-size:13.5px}
+.board .pbar i{background:linear-gradient(90deg,var(--mc),#fff)}.board b{text-align:right}
+/* why not the expert */
+.xcheck{padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(251,191,36,.10),rgba(0,0,0,.2));border:1px solid rgba(251,191,36,.35);margin-bottom:6px}
+.xcheck.ok{background:linear-gradient(135deg,rgba(52,211,153,.10),rgba(0,0,0,.2));border-color:rgba(52,211,153,.35)}
+.xh{display:flex;gap:12px;align-items:flex-start}.xh b{font-family:Sora;font-size:15px}
+.xicon{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(251,191,36,.2);color:var(--sun);font-size:17px}
+.xcheck.ok .xicon{background:rgba(52,211,153,.2);color:#6ee7b7}
+.xcheck ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.xcheck li{padding:12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:6px}
+.xcheck li p{font-size:13.5px;color:var(--mute)}
+.xcheck li button{align-self:flex-start}
+.xt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.xwho{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.xwho .av{width:22px;height:22px;border-radius:7px;font-size:11px}
+td.why .xnot{display:block;margin-top:4px;color:#fcd34d;font-size:12px}
+/* calendar view */
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.calnav{display:flex;align-items:center;gap:10px}.calnav b{font-family:Sora;font-size:15px;min-width:13em;text-align:center}
+.calnav button{min-height:36px;padding:4px 12px}
+.calscroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(92px,1fr));gap:6px;min-width:680px}
+.cdow{font-size:12px;font-weight:600;color:var(--mute);text-align:center;padding:4px 0}
+.cday{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-height:118px;padding:8px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);box-shadow:none;color:var(--ink);font-weight:500;font-size:12px;text-align:left;transition:transform .2s,border-color .2s,background .2s}
+.cday:hover{transform:translateY(-2px);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);box-shadow:none}
+.cday.out{opacity:.35;cursor:default}.cday.out:hover{transform:none}
+.cday.wkend{background:rgba(124,58,237,.07)}
+.cday.today{border-color:var(--cyan2);box-shadow:0 0 0 1px var(--cyan2) inset,0 0 24px -10px var(--cyan)}
+.cday.stormy{background:linear-gradient(180deg,rgba(167,139,250,.22),rgba(91,33,182,.08));border-color:rgba(167,139,250,.5)}
+.ctop{display:flex;align-items:center;gap:6px}
+.cnum{font-family:Sora;font-weight:700;font-size:16px}.cnum small{font-family:Inter;font-weight:600;font-size:11px;color:var(--mute)}
+.chrs{margin-left:auto;font-size:11px;font-weight:700;color:var(--mute);background:rgba(255,255,255,.07);padding:1px 7px;border-radius:999px}
+.cbolt{font-size:13px;filter:drop-shadow(0 0 6px #facc15)}
+.chips{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chip{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 7px;border-radius:8px;font-size:11.5px;line-height:1.3;background:color-mix(in srgb,var(--mc) 18%,transparent);border:1px solid color-mix(in srgb,var(--mc) 35%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--mc)}
+.chip b{margin-left:auto;padding-left:4px;font-weight:700;color:var(--mute)}
+.chip.due{background:rgba(250,204,21,.13);border-color:rgba(250,204,21,.45);font-weight:600;color:#fde68a}
+.chip.due svg{flex:none;width:12px;height:12px}
+.chip.due.late{background:rgba(251,113,133,.16);border-color:rgba(251,113,133,.5);color:#fecdd3}
+.more{font-size:11px;color:var(--mute);padding-left:4px}
+.todaybox{padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);margin-bottom:18px}
+.tlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tlist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.tlist .ttl{flex:1 1 160px;min-width:0}.tlist li.did .ttl{text-decoration:line-through;color:var(--mute)}
+.tdot{width:10px;height:10px;border-radius:50%;background:var(--mc);box-shadow:0 0 10px var(--mc)}
+.focus{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border-radius:14px;background:linear-gradient(120deg,rgba(34,211,238,.16),rgba(167,139,250,.14));border:1px solid rgba(34,211,238,.4);animation:enter .35s both}
+.focus svg{width:44px;height:44px;transform:rotate(-90deg)}
+.focus .ftrack{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
+.focus .fprog{fill:none;stroke:var(--cyan2);stroke-width:4;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset 1s linear}
+.focus b{display:block;font-size:14.5px}.focus>div{flex:1 1 140px}
+.focus output{font-family:Sora;font-size:24px;font-variant-numeric:tabular-nums;min-width:4.2em;text-align:right}
+.contrib{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
+.sharebar{display:flex;gap:3px;height:14px;border-radius:999px;overflow:hidden;margin-bottom:12px}
+.sharebar span{background:linear-gradient(180deg,#fff,var(--mc) 40%);min-width:6px;transition:flex .6s cubic-bezier(.2,.9,.3,1)}
+.ctable{width:100%;border-collapse:collapse;font-size:13.5px}
+.ctable th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.ctable td{padding:8px;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap}
+.cdotx{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mc);margin-right:8px;box-shadow:0 0 8px var(--mc)}
 </style>
 </head>
 <body>
@@ -420,7 +622,17 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
 <section class="band" id="planner"><div class="wrap">
   <div class="sechead"><div><span class="eyebrow">The planner</span><h2>Your crew, your week, your forecast</h2></div><p class="muted">Change anything on the left and the plan and forecast on the right update instantly. The sample crew is made up; load your own on the Project tab.</p></div>
   <div class="banner" id="shared" hidden role="region" aria-label="Shared plan"><p id="shared-text"></p><button type="button" id="shared-open">Open it</button><button type="button" class="ghost" id="shared-keep">Keep mine</button></div>
-  <div class="planner">
+  <div class="rolebar">
+    <div class="seg roles" id="role-pills" role="radiogroup" aria-label="Mode">
+      <button type="button" role="radio" data-role="plan" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="6" r="2.2" fill="currentColor"/><circle cx="15" cy="18" r="2.2" fill="currentColor"/></svg>Planner</button>
+      <button type="button" role="radio" data-role="manager" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1.2" fill="currentColor"/><rect x="10" y="7" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="17" y="3" width="4" height="17" rx="1.2" fill="currentColor"/></svg>Manager<span class="rbadge" id="role-badge" hidden>0</span></button>
+      <button type="button" role="radio" data-role="crew" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><circle cx="16.5" cy="9" r="2.6" fill="currentColor" opacity=".75"/><path d="M2.5 19c.6-3.4 3-5.2 5.5-5.2s4.9 1.8 5.5 5.2zM13.4 15.2c.9-1.1 2-1.6 3.1-1.6 2.1 0 4 1.5 4.5 4.6h-6.4" fill="currentColor"/></svg>Crew</button>
+    </div>
+    <p class="hint" id="role-note"></p>
+  </div>
+  <section class="glass rolev" id="role-manager" hidden aria-label="Manager mode"></section>
+  <section class="glass rolev" id="role-crew" hidden aria-label="Crew mode"></section>
+  <div class="planner" id="planner-grid">
     <section class="glass panel" aria-label="Your project">
       <div id="teambar" class="teambar" hidden aria-live="polite"></div>
       <div class="tabs" role="tablist" aria-label="Edit">
@@ -476,7 +688,7 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
         <div class="listhead"><div class="seg small" id="task-filter" role="radiogroup" aria-label="Show tasks"></div><span class="hint" id="task-progress"></span></div>
         <div id="tasks"></div>
         <button type="button" id="add-task">Add a task</button>
-        <p class="hint" style="margin-top:10px">Set "Who" only when a task must go to one person. Fill "Done h" as you work and the forecast updates.</p>
+        <p class="hint" style="margin-top:10px">Set "Who" only when a task must go to one person. Drag Progress, or tap Doing and Done, as you work and the forecast updates.</p>
       </div>
     </section>
 
@@ -507,6 +719,7 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
         <button type="button" role="tab" data-view="overview" aria-controls="view-overview">Who does what</button>
         <button type="button" role="tab" data-view="timeline" aria-controls="view-timeline">Timeline</button>
         <button type="button" role="tab" data-view="today" aria-controls="view-today">Day plan</button>
+        <button type="button" role="tab" data-view="calendar" aria-controls="view-calendar">Calendar</button>
         <button type="button" role="tab" data-view="proof" aria-controls="view-proof">Proof</button>
       </div>
 
@@ -521,13 +734,16 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
       </div>
 
       <div class="view" id="view-overview" hidden>
+        <div id="experts"></div>
         <div><h3 style="margin-bottom:12px">Everyone's load</h3><div id="loads"></div><p class="hint">Hours of work for each person, out of the free hours they have before the last deadline.</p></div>
+        <div><h3 style="margin-bottom:6px">Day by day</h3><p class="hint" style="margin-bottom:10px">Each bar is one day: how full that person's free time is. Red means over their free hours.</p><div id="daily"></div></div>
         <div><h3 style="margin-bottom:8px">Who does what, and why</h3>
           <div style="overflow-x:auto"><table class="stack-t"><thead><tr><th>Task</th><th>Who</th><th>Hours</th><th>When</th><th>On time</th><th>Why</th></tr></thead><tbody id="assign"></tbody></table></div>
         </div>
       </div>
 
       <div class="view" id="view-timeline" hidden>
+        <div><div class="vh"><h3>Work left, day by day</h3><span class="hint" id="burn-note"></span></div><div id="burn" class="burn"></div></div>
         <div><h3 style="margin-bottom:10px">Task timeline</h3><div class="fcwrap"><div id="gantt" class="tl"></div></div>
         <div class="legend" style="margin-top:8px"><span>Bars are coloured by person. Red is work after a deadline; the yellow line is the deadline.</span></div></div>
       </div>
@@ -535,9 +751,15 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
       <div class="view" id="view-today" hidden>
         <div class="daynav"><button type="button" class="ghost" id="day-prev" aria-label="Previous day">←</button><b id="day-label"></b><button type="button" class="ghost" id="day-next" aria-label="Next day">→</button></div>
         <div class="todos" id="today"></div>
-        <div class="actions"><button type="button" class="ghost" id="copy-today">Copy this day's list</button><button type="button" class="ghost" id="coach-go">Write a team message</button><button type="button" class="ghost" id="cal-go" aria-expanded="false">Add to calendar</button></div>
-        <div class="cal" id="cal" hidden><span class="lab" style="margin:0">Download a calendar file with each work session and deadline</span><div class="seg small" id="cal-pills" role="radiogroup" aria-label="Calendar for"></div><div class="actions"><button type="button" id="cal-dl">Download .ics</button><span class="hint">Opens in Google Calendar, Apple Calendar or Outlook.</span></div></div>
+        <div class="actions"><button type="button" class="ghost" id="copy-today">Copy this day's list</button><button type="button" class="ghost" id="coach-go">Write a team message</button><button type="button" class="ghost" id="cal-go">See it on a calendar</button></div>
         <p id="coach-out" aria-live="polite"></p>
+      </div>
+
+      <div class="view" id="view-calendar" hidden>
+        <div class="calhead"><div class="calnav"><button type="button" class="ghost" id="calv-prev" aria-label="Earlier weeks">←</button><b id="calv-title"></b><button type="button" class="ghost" id="calv-next" aria-label="Later weeks">→</button></div><div class="seg small" id="cal-pills" role="radiogroup" aria-label="Calendar for"></div></div>
+        <div class="calscroll"><div class="calgrid" id="calv"></div></div>
+        <p class="hint" id="calv-note"></p>
+        <div class="cal" id="cal"><span class="lab" style="margin:0">Put it in your own calendar</span><div class="actions"><button type="button" id="cal-dl">Download .ics</button><span class="hint">Every work session and deadline above, for the person picked. Opens in Google Calendar, Apple Calendar or Outlook.</span></div></div>
       </div>
 
       <div class="view" id="view-proof" hidden>
@@ -556,12 +778,17 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
 </div></section>
 
 <section class="band" id="how"><div class="wrap">
-  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four engines, one tap</h2></div><p class="muted">No account needed: everything below runs in plain JavaScript on your phone or laptop, in well under a second. Sign in with Google only when you want to plan live with your crew.</p></div>
+  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four engines, three modes</h2></div><p class="muted">No account needed: everything below runs in plain JavaScript on your phone or laptop, in well under a second. Sign in with Google only when you want to plan live with your crew.</p></div>
   <div class="how">
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></div><h3>Fair split</h3><p>A greedy start, then hundreds of task moves and swaps, scored on lateness, skill fit and how evenly the load is spread.</p></div>
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Real days</h3><p>Each task is laid onto each person's free hours, school days and weekends, around exams, in the right order.</p></div>
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round"><path d="M7 16a4 4 0 0 1 .5-8 6 6 0 0 1 11 2 3 3 0 0 1-.5 6z"/><path d="M12 13l-2 4h3l-1 4"/></svg></div><h3>Storm forecast</h3><p>300 replays with realistic overruns give every person, every day, a chance of overload. Storms come with a one-tap fix.</p></div>
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/><path d="M18 14l2 2-2 2"/></svg></div><h3>Reads your list</h3><p>Paste a messy to-do list. Rules read the hours and dates, and an on-device Naive Bayes model picks the skill.</p></div>
+  </div>
+  <div class="how three">
+    <a class="glass" href="#planner" data-gorole="plan" style="text-decoration:none;color:inherit"><h3>Planner</h3><p>One person sets up the crew and the tasks, picks a plan style and clears the storms.</p></a>
+    <a class="glass" href="#planner" data-gorole="manager" style="text-decoration:none;color:inherit"><h3>Manager mode</h3><p>Everyone's load and week at a glance, what needs you, a fairer move to make, and who did what so far.</p></a>
+    <a class="glass" href="#planner" data-gorole="crew" style="text-decoration:none;color:inherit"><h3>Crew mode</h3><p>Each teammate sees their own day, runs a focus timer, logs progress and asks for help or more time.</p></a>
   </div>
 </div></section>
 
@@ -579,18 +806,20 @@ kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;
 <footer><div class="wrap">Crewcast, made for the ATLAS Hackathon 2026, topic MG4 Team Workload Balancer. Sample crews and names are made up. Nothing you type leaves your device unless you sign in and share it with your team.</div></footer>
 
 <div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title"><div class="glass"><h3 id="help-title">Keyboard shortcuts</h3>
-  <dl><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Forecast, who does what, timeline, day plan, proof</dd><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last change</dd><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd><dt><kbd>S</kbd></dt><dd>Clear all storms</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next day in the day plan</dd><dt><kbd>?</kbd></dt><dd>Show this list</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl>
+  <dl><dt><kbd>1</kbd> to <kbd>6</kbd></dt><dd>Forecast, who does what, timeline, day plan, calendar, proof</dd><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last change</dd><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd><dt><kbd>S</kbd></dt><dd>Clear all storms</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next day in the day plan</dd><dt><kbd>?</kbd></dt><dd>Show this list</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl>
   <button type="button" id="help-close">Got it</button></div></div>
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;storms ↓</button>
 
-<script src="skill_model.js"></script>
-<script src="engine.js"></script>
-<script src="templates.js"></script>
-<script src="app.js"></script>
+<script src="skill_model.js?v=4"></script>
+<script src="engine.js?v=4"></script>
+<script src="templates.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="modes.js?v=4"></script>
+<script src="motion.js?v=4"></script>
 <script src="firebase-config.js"></script>
-<script src="sync-core.js"></script>
-<script src="sync-ui.js"></script>
-<script type="module" src="sync.js"></script>
+<script src="sync-core.js?v=4"></script>
+<script src="sync-ui.js?v=4"></script>
+<script type="module" src="sync.js?v=4"></script>
 </body>
 </html>

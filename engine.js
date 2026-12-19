@@ -269,6 +269,47 @@
     return lines;
   }
 
+  // For every task that did not go to the strongest person for its skill, say who that was and why not.
+  function expertCheck(state, assign, sim) {
+    sim = sim || simulate(state, assign);
+    const words = ['new to', 'learning', 'good at', 'strong at'];
+    const active = state.members.filter(m => !m.away);
+    const pctU = u => Math.round(Math.min(u, 9.99) * 100);
+    const out = {};
+    for (const t of state.tasks) {
+      const r = sim.tasks[t.id]; if (!r || !r.member) continue;
+      const left = Math.max(0, (Number(t.hours) || 0) - (Number(t.done) || 0)); if (left <= 0) continue;
+      const who = active.find(m => m.id === r.member); if (!who) continue;
+      const top = Math.max(...active.map(m => skillLevel(m, t.skill)));
+      const lv = skillLevel(who, t.skill);
+      if (lv >= top || top === 0) continue;
+      // the strongest people, least loaded first
+      const experts = active.filter(m => skillLevel(m, t.skill) === top).sort((a, b) => sim.members[a.id].util - sim.members[b.id].util);
+      const ex = experts[0];
+      let reason, kind;
+      if (t.lock === who.id) { kind = 'fixed'; reason = `you fixed this task to ${who.name}`; }
+      else if (state.mode === 'grow' && who.learn === t.skill) { kind = 'learn'; reason = `${who.name} wants to learn ${t.skill}, and the Grow skills style gives them the chance`; }
+      else {
+        const a2 = { ...assign, [t.id]: ex.id }, s2 = simulate(state, a2);
+        const newLate = state.tasks.filter(x => s2.tasks[x.id] && sim.tasks[x.id] && s2.tasks[x.id].late > 0 && !(sim.tasks[x.id].late > 0));
+        const exU = s2.members[ex.id].util, nowU = sim.members[ex.id].util, whoU = s2.members[who.id].util;
+        if (newLate.length) {
+          kind = 'late';
+          const self = newLate.some(x => x.id === t.id), others = newLate.filter(x => x.id !== t.id).slice(0, 2).map(x => `"${x.title}"`);
+          reason = self ? `they're booked up before the deadline, so this task would finish late` + (others.length ? ` and so would ${others.join(' and ')}` : '')
+            : `they would then finish ${others.join(' and ')} late`;
+        } else if (exU > 1.0001) {
+          kind = 'over'; reason = `they would need ${pctU(exU)}% of their free time, more than they have`;
+        } else {
+          kind = 'even'; reason = `they would go from ${pctU(nowU)}% to ${pctU(exU)}% of their free time while ${who.name} is at ${pctU(whoU)}%, so this keeps the load more even`;
+        }
+      }
+      out[t.id] = { task: t.id, expert: ex.id, expertName: ex.name, expertLevel: top, who: who.id, whoName: who.name, whoLevel: lv, kind,
+        text: `${ex.name} is ${words[top]} ${t.skill}, but ${reason}. ${who.name} is ${words[lv]} ${t.skill}${kind === 'learn' ? '' : ' and has room'}.` };
+    }
+    return out;
+  }
+
   function planText(state, assign, sim) {
     sim = sim || simulate(state, assign);
     const lines = ['Project plan (' + (state.project || 'our project') + ')', ''];
@@ -510,7 +551,7 @@
     return best;
   }
 
-  const api = { SKILLS, MODES, paceOf, stormcast, clearStorm, pressureMap, forecast, parseTaskText, guessSkill, nbScores, lexSkill, randomProject, skillOnly, evalPlan, rng, simulate, cost, optimize, flags, explain, fairnessScore, gini, bestFix, planText, orderTasks, effHours, addDays, daysBetween, ymd, parseYmd, capacityOn };
+  const api = { expertCheck, SKILLS, MODES, paceOf, stormcast, clearStorm, pressureMap, forecast, parseTaskText, guessSkill, nbScores, lexSkill, randomProject, skillOnly, evalPlan, rng, simulate, cost, optimize, flags, explain, fairnessScore, gini, bestFix, planText, orderTasks, effHours, addDays, daysBetween, ymd, parseYmd, capacityOn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Crewcast = api;
 })(typeof self !== 'undefined' ? self : this);

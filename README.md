@@ -22,11 +22,17 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 - **Proof tab.** Generates random school teams in your browser and compares Crewcast with "best person for each task" and "whoever volunteers first".
 - **Plan styles.** A pill toggle re-plans the same crew four ways: Balanced, Even load, Experts first, or Grow skills (people get tasks in the skill they want to learn).
 - **Sliders for real life.** Free hours on school days and weekends, a pace (velocity) slider for people who usually take longer or work faster than estimates, weekly busy days (tuition every Tuesday), and a progress slider plus To do / Doing / Done pills on every task.
-- **Clear all storms.** One tap searches move by move until the forecast is clear, then shows what moved, with Undo.
+- **Clear all storms.** One tap tries every task move on the re-planned forecast and keeps only moves that cut storm days without making any task late, then shows what moved, with Undo.
 - **What-if deadlines.** Drag every deadline up to five days earlier or later and watch the forecast change before you commit.
 - **Undo and redo** for every change (Ctrl+Z, Ctrl+Shift+Z), and keyboard shortcuts (press ?).
 - **Share without an account.** "Copy share link" packs the whole plan into the link itself (compressed, nothing uploaded); opening it offers to load a copy.
-- **Calendar file.** Download each person's work sessions and deadlines as an .ics file for Google Calendar, Apple Calendar or Outlook.
+- **Calendar view.** A two-week calendar with every work session, deadline and likely storm, filtered by person with sliding pills. Tap a day to open its plan, or download it all as an .ics file for Google Calendar, Apple Calendar or Outlook.
+- **Why not the expert?** Whenever a task does not go to the strongest person for its skill, Crewcast says who that was and why not ("Meera is strong at writing, but they are booked up before the deadline, so this task would finish late"), and offers "Give it to Meera anyway" with Undo.
+- **Three modes.** A switch above the planner:
+  - **Planner**: build the crew, tasks and plan.
+  - **Manager**: the whole team at a glance: a card per person with load, status and their week, a "Needs you" list (requests, storms, late tasks, tasks nobody has started, expert notes, and the single move that would even out the load most) with one-tap actions, an activity feed, a copyable status report, and a "Who did what so far" table (hours logged, share of the work, tasks done, notes, tasks taken over) for the contribution note many teachers ask for.
+  - **Crew** (collaboration): pick your name to see only your tasks and your week, with today's sessions and a focus timer that logs the time when you stop. Update progress, leave notes on tasks, and ask the team: "I'm stuck", "Hand it off" (to anyone or one person) or "I need more time". Teammates can take a task over; the manager approves hand-offs and new deadlines. Requests, notes and the activity feed are part of the plan, so signed-in teams share them live.
+- **Motion that explains.** Every pill group and tab bar has a sliding highlight, buttons ripple, views slide in, counters count, and forecast tiles pop when their weather changes, so you can see what a change did. All of it turns off when the device asks for reduced motion.
 - Save and open project files (JSON), print view, keyboard and screen-reader friendly, reduced-motion support, phone layout.
 
 Everything runs in the browser, with no account needed. Signing in is optional: it only turns on live team sharing (below). Signed out, no data leaves the device.
@@ -57,6 +63,7 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 ## Files
 
 - `index.html`, `app.js`: the page.
+- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion.
 - `engine.js`: planning engine (pure functions, also runs in Node).
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
@@ -74,6 +81,7 @@ npm install jsdom && node tests/test_page.js
 node tests/storm_experiment.js 200
 node tests/test_engine3.js
 node tests/test_features.js
+node tests/test_modes.js
 node tests/test_sync_ui.js
 # Needs Java and the Firebase emulator:
 npm install firebase firebase-tools@14

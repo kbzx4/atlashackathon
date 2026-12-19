@@ -3,8 +3,8 @@ const { JSDOM } = require(process.env.JSDOM || 'jsdom');
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..') + '/';
 let html = fs.readFileSync(dir + 'index.html', 'utf8');
-for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js']) html = html.replace(`<script src="${f}"></script>`, '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
-html = html.replace(/<script[^>]*src="(firebase-config|sync-core|sync-ui|sync)\.js"[^>]*><\/script>/g, '').replace(/<link[^>]+fonts[^>]+>/g, '');
+for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js']) html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
+html = html.replace(/<script[^>]*src="(firebase-config|sync-core|sync-ui|sync)\.js(\?v=[^"]*)?"[^>]*><\/script>/g, '').replace(/<link[^>]+fonts[^>]+>/g, '');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function page(url) {
@@ -68,10 +68,22 @@ function page(url) {
   for (let i = 0; i < 60 && (+txt('k-storms') === storms0); i++) await wait(250);
   await wait(600);
   ok(+txt('k-storms') < storms0, 'storms drop after clear-all: ' + storms0 + ' -> ' + txt('k-storms'));
-  ok(/clear the storms/.test(txt('toast-msg')), 'toast says what moved: ' + txt('toast-msg'));
+  ok(/^Moved \d+ tasks?: (storm days|late tasks) \d+ → \d+\.$/.test(txt('toast-msg')), 'toast says what moved: ' + txt('toast-msg'));
   ok(!$('toast-undo').hidden, 'clear-all can be undone');
   $('toast-undo').click(); await wait(900);
   ok(+txt('k-storms') === storms0, 'undo restores the storms');
+  // a harder case: every deadline 2 days earlier, then clear all must never add late tasks
+  const late0 = () => +txt('k-late');
+  const ws = $('wi-shift'); ws.value = '-2'; ws.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(700);
+  $('wi-apply').click(); await wait(900);
+  const s1 = +txt('k-storms'), l1 = late0();
+  ok(s1 >= 2, 'shifted plan has storms: ' + s1);
+  $('clear-all').click(); await wait(100);
+  for (let i = 0; i < 160 && !(!$('clear-all').disabled || $('clear-all').hidden); i++) await wait(250);
+  await wait(900);
+  await wait(2000); ok(+txt('k-storms') <= s1 && late0() <= l1, 'clear-all never makes it worse: storms ' + s1 + ' -> ' + txt('k-storms') + ', late ' + l1 + ' -> ' + late0());
+  ok(!/Re-planned/.test(txt('toast-msg')), 'one clear message, not two: ' + txt('toast-msg'));
+  $('undo').click(); await wait(900); $('undo').click(); await wait(900);
   // task status and progress
   d.querySelector('[data-tab=tasks]').click();
   const card = d.querySelector('#tasks .task');
@@ -96,21 +108,41 @@ function page(url) {
     const after = JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks.find(t => t.id === tid).done; ok(after > before && /Logged/.test(txt('toast-msg')), 'tick logs progress ' + before + ' -> ' + after);
     $('toast-undo').click(); await wait(500); ok((JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks.find(t => t.id === tid).done || 0) === before, 'log can be undone'); }
   else ok(false, 'a day-plan item to tick');
-  $('cal-go').click(); ok(!$('cal').hidden, 'calendar panel opens');
+  $('cal-go').click(); ok(!$('view-calendar').hidden && !$('cal').hidden, 'calendar view opens from the day plan');
   ok(d.querySelectorAll('#cal-pills [data-cal]').length >= 2, 'calendar person pills');
+  ok(d.querySelectorAll('#calv .cday').length % 7 === 0 && d.querySelectorAll('#calv .cday').length >= 7, 'calendar grid has whole weeks');
+  ok(d.querySelectorAll('#calv .chip').length >= 3 && d.querySelectorAll('#calv .chip.due').length >= 1, 'calendar shows sessions and deadlines');
+  ok(/work sessions?/.test(txt('calv-note')), 'calendar note: ' + txt('calv-note'));
+  const chipsAll = d.querySelectorAll('#calv .chip').length;
   $('cal-dl').click();
   const ics = $('cal').dataset.last || '';
   ok(/^BEGIN:VCALENDAR\r\n/.test(ics) && /END:VCALENDAR\r\n$/.test(ics), 'valid calendar wrapper');
   ok((ics.match(/BEGIN:VEVENT/g) || []).length >= 8, 'events for work and deadlines');
   ok(ics.split('\r\n').every(l => l.length <= 75), 'lines folded');
   d.querySelector('#cal-pills [data-cal]:not([data-cal=""])').click(); $('cal-dl').click();
+  ok(d.querySelectorAll('#calv .chip').length <= chipsAll, 'person pill filters the calendar');
+  const dayCell = [...d.querySelectorAll('#calv .cday:not(.out)')][2]; dayCell.click(); await wait(50);
+  ok(!$('view-today').hidden && $('day-label').textContent.length > 3, 'tapping a day opens its plan');
   const one = $('cal').dataset.last; ok(one.length < ics.length && !/SUMMARY:[^\r]*: /.test(one.replace(/Due: /g, '')), 'one person calendar is smaller');
   // keyboard views and help
   key('2'); ok(!$('view-overview').hidden, 'key 2 opens who does what');
+  key('5'); ok(!$('view-calendar').hidden, 'key 5 opens the calendar'); key('2');
   key('1'); ok(!$('view-forecast').hidden, 'key 1 opens forecast');
   key('?'); ok(!$('help').hidden, '? opens shortcuts');
   key('Escape'); ok($('help').hidden, 'Esc closes shortcuts');
   $('print').click(); ok(w.printed, 'print button');
+  // charts
+  key('3'); ok(/<polyline class="plan"/.test($('burn').innerHTML) && /<polyline class="ideal"/.test($('burn').innerHTML), 'burndown chart drawn');
+  ok(/of work/.test(txt('burn-note')), 'burndown note: ' + txt('burn-note'));
+  key('2'); ok(d.querySelectorAll('#daily .dly').length === 4 && d.querySelectorAll('#daily .dbars i').length >= 40, 'daily load bars');
+  key('1');
+  // split a task
+  d.querySelector('[data-tab=tasks]').click();
+  const nT = d.querySelectorAll('#tasks .task').length, firstTitle = d.querySelector('#tasks .task .sname').textContent;
+  d.querySelector('#tasks [data-split="1"]').click(); await wait(500);
+  ok(d.querySelectorAll('#tasks .task').length === nT + 1 && /\(part 2\)/.test(d.querySelectorAll('#tasks .task')[2].querySelector('.sname').textContent), 'split makes a part 2');
+  const st2 = JSON.parse(w.localStorage.getItem('crewcast-v1')); ok(st2.tasks[1].hours + st2.tasks[2].hours === 6, 'split keeps the hours: ' + st2.tasks[1].hours + '+' + st2.tasks[2].hours);
+  $('toast-undo').click(); await wait(500); ok(d.querySelectorAll('#tasks .task').length === nT, 'split can be undone');
   // weekly busy days
   d.querySelector('[data-tab=team]').click();
   const mcard = d.querySelector('#team .member');

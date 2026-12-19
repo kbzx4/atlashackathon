@@ -209,6 +209,9 @@
           <div class="row">
             <label class="grow">Starts after<select id="t-after-${t.id}" data-f="after">${opts((t.after || [])[0], t.id)}</select></label>
             <label class="grow">Who<select id="t-lock-${t.id}" data-f="lock">${who(t.lock)}</select></label>
+          </div>
+          <div class="row end">
+            <button class="ghost" data-split="${i}" type="button" title="Two halves can go to two people">Split in two</button>
             <button class="ghost danger" data-del="${i}" type="button">Remove</button>
           </div>
         </div>
@@ -269,7 +272,10 @@
   function engineState() {
     return { ...S, tasks: S.tasks.map(t => ({ ...t, due: shifted(t.due), hours: Number(t.hours) || 0, done: Number(t.done) || 0, after: (t.after || []).filter(Boolean) })), members: S.members.map(m => ({ ...m, weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0 })) };
   }
+  let quietOnce = false;
   function replan() {
+    // A finished task stays with the person who finished it.
+    if (plan) for (const t of S.tasks) if (!t.lock && statusOf(t) === 'done' && plan.assign[t.id] && S.members.some(m => m.id === plan.assign[t.id])) t.lock = plan.assign[t.id];
     const st = engineState();
     const t0 = performance.now();
     const opt = FL.optimize(st);
@@ -283,12 +289,13 @@
     const baseSc = ready ? FL.stormcast(st, base, 150, 13) : null;
     const msRisk = Math.round(performance.now() - t1);
     prevPlan = plan;
-    plan = { st, assign: opt.assign, sim, risk, sc, flags: FL.flags(st, opt.assign, sim), why: FL.explain(st, opt.assign, sim), score: FL.fairnessScore(st, sim), base: { ...FL.evalPlan(st, base), storms: baseSc ? baseSc.stormDays : 0 }, ms, msRisk };
+    plan = { st, assign: opt.assign, sim, risk, sc, flags: FL.flags(st, opt.assign, sim), why: FL.explain(st, opt.assign, sim), experts: FL.expertCheck(st, opt.assign, sim), score: FL.fairnessScore(st, sim), base: { ...FL.evalPlan(st, base), storms: baseSc ? baseSc.stormDays : 0 }, ms, msRisk };
     plan.moved = prevPlan ? S.tasks.filter(t => prevPlan.assign[t.id] && plan.assign[t.id] && prevPlan.assign[t.id] !== plan.assign[t.id]).map(t => t.id) : [];
     if (sel && (!sc || !sc.people[sel.m] || !sc.people[sel.m][sel.d])) sel = null;
     renderPlan();
     updateTaskSummaries();
-    if (prevPlan && userChange) {
+    if (prevPlan && userChange && quietOnce) { quietOnce = false; const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0; if (ps > 0 && ns === 0) burst(); }
+    else if (prevPlan && userChange) {
       const bits = [];
       if (prevPlan.score !== plan.score) bits.push(`fairness ${prevPlan.score} → ${plan.score}`);
       const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0;
@@ -359,6 +366,8 @@
       if (days.length) fl.push({ level: 'storm', text: `Storm for ${m.name} on ${days.slice(0, 3).map(x => `${fmtDay(x.day)} (${Math.round(x.storm * 100)}%)`).join(', ')}${days.length > 3 ? ' and more' : ''}. Tap the storm in the forecast for a fix.` });
     }
     fl.push(...flags);
+    const nx = plan.experts ? Object.keys(plan.experts).length : 0;
+    if (nx) fl.push({ level: 'info', text: `${nx === 1 ? 'One task is' : nx + ' tasks are'} not with the strongest person for the skill. "Who does what" says why, and lets you change it.` });
     if (risk) {
       const risky = S.tasks.filter(t => { const p = risk.tasks[t.id], r = sim.tasks[t.id]; return p < 0.6 && r && r.late === 0 && Number.isFinite(r.finish); }).sort((a, b) => risk.tasks[a.id] - risk.tasks[b.id]);
       if (risky.length) fl.push({ level: 'warn', text: `${risky.length === 1 ? 'One task fits' : risky.length + ' tasks fit'} on paper but often ${risky.length === 1 ? 'runs' : 'run'} late: ${risky.map(t => `"${t.title}" (${Math.round(risk.tasks[t.id] * 100)}% on time)`).join(', ')}. Start ${risky.length === 1 ? 'it' : 'these'} first.` });
@@ -379,10 +388,50 @@
       const fin = r && Number.isFinite(r.finish) ? FL.addDays(S.start, r.finish) : null;
       const bad = !r || !r.member || !fin || r.late > 0;
       const odds = risk ? Math.round(risk.tasks[t.id] * 100) : null;
-      return `<tr class="${bad ? 'bad' : ''}${plan.moved.includes(t.id) ? ' moved' : ''}"><td>${esc(t.title)}</td><td><b style="color:${r && r.member ? colorOf(r.member) : 'inherit'}">${esc(r && r.member ? nameOf(r.member) : 'nobody')}</b>${t.lock ? '<span class="pin">fixed</span>' : ''}</td><td>${esc(r ? r.hours : 0)} h</td><td>${fin ? 'by ' + esc(fmtDate(fin)) : 'cannot finish'}<br><span class="dim">due ${esc(fmtDate(t.due))}</span></td><td>${odds === null ? '' : `<span class="odds ${odds >= 80 ? 'ok' : odds >= 50 ? 'warn' : 'bad'}">${odds}%</span>`}</td><td class="why">${esc(plan.why[t.id] || '')}</td></tr>`;
+      return `<tr class="${bad ? 'bad' : ''}${plan.moved.includes(t.id) ? ' moved' : ''}"><td>${esc(t.title)}</td><td><b style="color:${r && r.member ? colorOf(r.member) : 'inherit'}">${esc(r && r.member ? nameOf(r.member) : 'nobody')}</b>${t.lock ? '<span class="pin">fixed</span>' : ''}</td><td>${esc(r ? r.hours : 0)} h</td><td>${fin ? 'by ' + esc(fmtDate(fin)) : 'cannot finish'}<br><span class="dim">due ${esc(fmtDate(t.due))}</span></td><td>${odds === null ? '' : `<span class="odds ${odds >= 80 ? 'ok' : odds >= 50 ? 'warn' : 'bad'}">${odds}%</span>`}</td><td class="why">${esc(plan.why[t.id] || '')}${plan.experts && plan.experts[t.id] ? `<span class="xnot">Not ${esc(plan.experts[t.id].expertName)}? See why above.</span>` : ''}</td></tr>`;
     }).join('');
     $('plan-time').textContent = ready ? `Planned ${S.tasks.length} tasks for ${S.members.filter(m => !m.away).length} people in ${plan.ms} ms, then ran ${sc.runs + risk.runs} replays in ${plan.msRisk} ms, on this device.` : '';
-    renderTimeline(); renderToday();
+    renderTimeline(); renderToday(); renderBurn(); renderDaily(); renderExperts(); renderCalView();
+    if (window.CrewcastModes) window.CrewcastModes.render();
+  }
+
+  // Work left after each day, against a straight line to the last deadline.
+  function renderBurn() {
+    const { sim, st } = plan, box = $('burn');
+    const total = st.tasks.reduce((a, t) => a + ((sim.tasks[t.id] && Number.isFinite(sim.tasks[t.id].hours)) ? sim.tasks[t.id].hours : 0), 0);
+    if (!total) { box.innerHTML = '<p class="hint">Nothing left to do. Every task is done.</p>'; $('burn-note').textContent = ''; return; }
+    let lastDue = 0, lastWork = 0; const perDay = {};
+    for (const t of st.tasks) { lastDue = Math.max(lastDue, FL.daysBetween(S.start, t.due)); for (const [d, h] of sim.alloc[t.id] || []) { perDay[d] = (perDay[d] || 0) + h; lastWork = Math.max(lastWork, d); } }
+    const N = Math.min(60, Math.max(lastDue, lastWork) + 1);
+    const rem = [total]; let left = total;
+    for (let d = 0; d < N; d++) { left -= perDay[d] || 0; rem.push(Math.max(0, left)); }
+    const W = 600, H = 170, L = 34, R = 10, T = 10, B = 22;
+    const x = i => L + i * (W - L - R) / N, y = v => T + (1 - v / total) * (H - T - B);
+    const pts = rem.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const step = Math.max(1, Math.ceil(N / 8));
+    let g = '';
+    for (const v of [0, total / 2, total]) g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${Math.round(v)}h</text>`;
+    for (let i = 0; i <= N; i += step) { const dt = FL.parseYmd(FL.addDays(S.start, i)); g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${dt.getDate()}/${dt.getMonth() + 1}</text>`; }
+    for (const d of new Set(st.tasks.map(t => FL.daysBetween(S.start, t.due)))) if (d >= 0 && d < N) g += `<line class="dl" x1="${x(d + 1)}" x2="${x(d + 1)}" y1="${T}" y2="${H - B}"/>`;
+    const idealEnd = Math.min(N, lastDue + 1);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours of work left after each day, from ${Math.round(total)} hours down to ${Math.round(rem[rem.length - 1])}"><defs><linearGradient id="g-burn" x1="0" x2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="g-burna" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgba(34,211,238,.28)"/><stop offset="1" stop-color="rgba(34,211,238,0)"/></linearGradient></defs>${g}<polygon class="area" points="${x(0)},${y(0)} ${pts} ${x(N)},${y(0)}"/><polyline class="ideal" points="${x(0)},${y(total)} ${x(idealEnd)},${y(0)}"/><polyline class="plan" points="${pts}"/></svg><div class="key"><span><i></i>Planned work left</span><span><i class="dash"></i>Steady pace to the last deadline</span><span style="color:var(--bolt)">┆ deadlines</span></div>`;
+    const done = rem[rem.length - 1] <= 1e-6;
+    let fin = 0; for (let i = 1; i < rem.length; i++) if (rem[i] <= 1e-6) { fin = i - 1; break; }
+    $('burn-note').textContent = done ? `${fmtH(total)} of work, with the buffer · all done by ${fmtDay(fin)}` : `${fmtH(total)} of work · ${fmtH(rem[rem.length - 1])} cannot fit before the deadlines`;
+  }
+  // How full each person's free time is, one bar per day.
+  function renderDaily() {
+    const { sim } = plan, n = Math.max(1, Math.min(45, sim.horizon + 1));
+    $('daily').innerHTML = S.members.map(m => {
+      const r = sim.members[m.id] || {}, used = r.byDay || [];
+      const bars = Array.from({ length: n }, (_, d) => {
+        const cap = FL.capacityOn(m, S.start, d), u = used[d] || 0;
+        if (m.away || (cap === 0 && u === 0)) return `<i class="off" title="${esc(fmtDay(d))}: not free"></i>`;
+        const pctH = cap > 0 ? Math.min(100, u / cap * 100) : 100;
+        return `<i class="${u > cap + 1e-6 ? 'over' : u === 0 ? 'zero' : ''}" style="height:${u === 0 ? 6 : Math.max(8, pctH)}%" title="${esc(fmtDay(d))}: ${fmtH(u)} of ${fmtH(cap)} free"></i>`;
+      }).join('');
+      return `<div class="dly" style="--mc:${colorOf(m.id)}"><div class="lname"><i></i>${esc(m.name)}</div><div class="dbars" style="--n:${n}" role="img" aria-label="${esc(m.name)}: daily load for ${n} days">${bars}</div></div>`;
+    }).join('');
   }
 
   function renderForecast() {
@@ -652,6 +701,21 @@
       if (k === 'done') say(`Nice. "${t.title}" is done, and its hours come off the forecast.`);
       return;
     }
+    const sp = e.target.closest('[data-split]');
+    if (sp) {
+      const i = +sp.dataset.split, t = S.tasks[i], h = Number(t.hours) || 0;
+      if (S.tasks.length >= 40) { say('Crewcast plans up to 40 tasks.'); return; }
+      if (h < 1) { say('This task is already small. Split tasks of an hour or more.'); return; }
+      const before = { hours: t.hours, done: t.done, title: t.title };
+      const h2 = Math.round(h) / 2; // half, on the half-hour
+      const id = newId('t');
+      t.hours = h - h2; t.done = Math.min(Number(t.done) || 0, t.hours);
+      if (!/\(part 1\)$/.test(t.title)) t.title = (t.title + ' (part 1)').slice(0, 60);
+      S.tasks.splice(i + 1, 0, { id, title: (before.title.replace(/ \(part 1\)$/, '') + ' (part 2)').slice(0, 60), skill: t.skill, hours: h2, due: t.due, after: (t.after || []).slice(), lock: '' });
+      openCards.add(id); changed(true);
+      toast(`Split "${before.title}" into two parts of ${fmtH(t.hours)} and ${fmtH(h2)}.`, () => { S.tasks = S.tasks.filter(x => x.id !== id); Object.assign(t, before); changed(true); });
+      return;
+    }
     const emp = e.target.closest('[data-empty]');
     if (emp) { if (emp.dataset.empty === 'add-task') $('add-task').click(); else { setTab('project'); $('parse-text').focus(); } return; }
     const d = e.target.dataset.del; if (d === undefined) return;
@@ -749,7 +813,18 @@
       project: String(d.project || '').slice(0, 80), start: okDate(d.start) ? d.start : today(), deadline: okDate(d.deadline) ? d.deadline : FL.addDays(today(), 10), factor: Math.min(2, Math.max(1, Number(d.factor) || 1.3)), mode: MODE_INFO[d.mode] ? d.mode : 'balanced',
       members: d.members.slice(0, 8).map(m => ({ id: String(m.id || newId('m')).slice(0, 40), name: String(m.name || 'Teammate').slice(0, 30), weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(3, Math.max(0, Number((m.skills || {})[k]) || 0))])), learn: SKILLS.includes(m.learn) ? m.learn : '', pace: Math.min(1.5, Math.max(0.5, Math.round((Number(m.pace) || 1) * 10) / 10)), offDow: [...new Set((Array.isArray(m.offDow) ? m.offDow : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort(), away: !!m.away, off: (Array.isArray(m.off) ? m.off : []).filter(okDate).slice(0, 60) })),
       tasks: d.tasks.slice(0, 40).map(t => ({ id: String(t.id || newId('t')).slice(0, 40), title: String(t.title || 'Task').slice(0, 60), skill: SKILLS.includes(t.skill) ? t.skill : 'research', hours: Math.min(80, Math.max(0, Number(t.hours) || 1)), done: Math.max(0, Number(t.done) || 0), due: okDate(t.due) ? t.due : FL.addDays(today(), 7), after: (Array.isArray(t.after) ? t.after : []).map(String).slice(0, 1), lock: t.lock ? String(t.lock) : '' })),
+      ...cleanCollab(d),
     };
+  }
+  // Collaboration data: requests between teammates, notes on tasks, and a short activity feed.
+  function cleanCollab(d) {
+    const str = (x, n) => String(x == null ? '' : x).slice(0, n), num = x => Math.max(0, Number(x) || 0);
+    const KINDS = ['help', 'handoff', 'extend'], STATES = ['open', 'done', 'declined'];
+    const requests = (Array.isArray(d.requests) ? d.requests : []).slice(-60).filter(r => r && KINDS.includes(r.kind)).map(r => ({ id: str(r.id || newId('r'), 40), kind: r.kind, task: str(r.task, 40), from: str(r.from, 40), to: str(r.to, 40), note: str(r.note, 160), days: Math.min(7, Math.max(0, Math.round(Number(r.days) || 0))), at: num(r.at), status: STATES.includes(r.status) ? r.status : 'open', by: str(r.by, 40), done: num(r.done) }));
+    const notes = {};
+    if (d.notes && typeof d.notes === 'object') for (const k of Object.keys(d.notes).slice(0, 40)) { const arr = Array.isArray(d.notes[k]) ? d.notes[k] : []; const kept = arr.slice(-30).map(n => ({ by: str(n && n.by, 40), text: str(n && n.text, 280), at: num(n && n.at) })).filter(n => n.text); if (kept.length) notes[str(k, 40)] = kept; }
+    const activity = (Array.isArray(d.activity) ? d.activity : []).slice(-40).map(a => ({ at: num(a && a.at), who: str(a && a.who, 40), text: str(a && a.text, 160) })).filter(a => a.text);
+    return { requests, notes, activity };
   }
   function importText(text) {
     try {
@@ -760,7 +835,7 @@
 
   // ---------- shared teams (sync.js signs in and talks to the server) ----------
   window.CrewcastApp = {
-    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, mode: modeOf(), members: S.members, tasks: S.tasks })); },
+    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, mode: modeOf(), members: S.members, tasks: S.tasks, requests: S.requests || [], notes: S.notes || {}, activity: S.activity || [] })); },
     apply(state, who) {
       remoteApplying = true;
       try {
@@ -771,6 +846,13 @@
       } catch (e) { /* a bad shared plan never replaces a good local one */ } finally { remoteApplying = false; }
     },
     say,
+    // used by modes.js (Manager and Crew modes); everything stays on this page
+    internal: {
+      get S() { return S; }, get plan() { return plan; }, FL, SKILLS, esc, fmtH, fmtDate, fmtDay, colorOf, nameOf, icon, today, newId, statusOf, donePct,
+      changed, toast, say, setView, setTab, clearAll, copyText, slider, syncSlider, burst,
+      focusStorm(m, d) { sel = { m, d }; setView('forecast'); renderForecast(); renderStorm(); },
+      W_WORD,
+    },
   };
 
 
@@ -814,29 +896,55 @@
   async function clearAll() {
     if (!plan || !plan.sc || !plan.sc.stormDays || clearing) return;
     clearing = true; const btn = $('clear-all'); btn.disabled = true; btn.textContent = 'Looking for moves…';
-    const st = plan.st, assign = { ...plan.assign }, moved = [], before = plan.sc.stormDays;
+    const base = engineState(), before = plan.sc.stormDays;
     const prevLocks = S.tasks.map(t => [t.id, t.lock || '']);
-    let sc = plan.sc;
+    const locks = {}, moved = [];
+    // Judge every move on the plan the app would really show: re-optimise with the new lock, then forecast it.
+    const outcome = (lk, runs) => {
+      const st = { ...base, tasks: base.tasks.map(t => lk[t.id] ? { ...t, lock: lk[t.id] } : t) };
+      const a = FL.optimize(st).assign, sc = FL.stormcast(st, a, runs, 13), e = FL.evalPlan(st, a);
+      const heat = Object.values(sc.people).reduce((x, arr) => x + arr.reduce((y, c) => y + c.storm, 0), 0);
+      return { st, assign: a, sc, storms: sc.stormDays, late: e.late, heat };
+    };
+    const better = (n, c) => n.late <= c.late && (n.storms < c.storms || (n.storms === c.storms && n.late < c.late));
+    const rank = (x, y) => x.late - y.late || x.storms - y.storms || x.heat - y.heat;
+    let cur = { st: plan.st, assign: plan.assign, sc: plan.sc, storms: plan.sc.stormDays, late: FL.evalPlan(plan.st, plan.assign).late };
+    const t0 = Date.now();
     try {
-      for (let i = 0; i < 8; i++) {
-        const storms = [];
-        for (const m of S.members) if (!m.away) for (const c of sc.people[m.id]) if (c.weather === 'storm') storms.push({ m: m.id, d: c.day, p: c.storm });
-        if (!storms.length) break;
-        storms.sort((a, b) => b.p - a.p);
-        const fixedNow = { ...st, tasks: st.tasks.map(t => moved.some(x => x.task === t.id) ? { ...t, lock: assign[t.id] } : t) };
-        let fx = null;
-        for (const x of storms.slice(0, 4)) { await tick(); fx = FL.clearStorm(fixedNow, assign, x.m, x.d, 80); if (fx) break; }
-        if (!fx) break;
-        assign[fx.task] = fx.to; moved.push(fx);
+      // Each round: try every single task move (quick forecast), check the best few properly, keep the best real gain.
+      for (let round = 0; round < 4 && cur.storms > 0 && Date.now() - t0 < 9000; round++) {
+        const tries = [], stormy = new Set();
+        for (const m of S.members) if (!m.away && cur.sc.people[m.id].some(c => c.weather === 'storm')) stormy.add(m.id);
+        for (const t of base.tasks) {
+          if (t.lock || locks[t.id] || !stormy.has(cur.assign[t.id]) || (Number(t.hours) || 0) - (Number(t.done) || 0) <= 0) continue;
+          for (const m of S.members) if (!m.away && m.id !== cur.assign[t.id]) tries.push({ task: t.id, from: cur.assign[t.id], to: m.id });
+        }
+        const quick = [];
+        for (let i = 0; i < tries.length; i++) {
+          if (i % 3 === 0) { btn.textContent = `Checking moves ${i + 1}/${tries.length}…`; await tick(); }
+          if (Date.now() - t0 > 7000 && quick.length) break; // big plans: rank what we have
+          const o = outcome({ ...locks, [tries[i].task]: tries[i].to }, 60);
+          if (o.late <= cur.late) quick.push({ fx: tries[i], o });
+        }
+        // Storm counts from a short run are noisy, so rank by total storm chance, then check the best few with the full run.
+        quick.sort((x, y) => x.o.late - y.o.late || x.o.heat - y.o.heat);
+        let took = null;
+        for (const q of quick.slice(0, Date.now() - t0 > 6000 ? 2 : 5)) {
+          await tick();
+          if (took && Date.now() - t0 > 12000) break;
+          const next = outcome({ ...locks, [q.fx.task]: q.fx.to }, 300);
+          if (better(next, cur) && (!took || rank(next, took.next) < 0)) took = { fx: q.fx, next };
+        }
+        if (!took) break;
+        locks[took.fx.task] = took.fx.to; moved.push(took.fx); cur = took.next;
         btn.textContent = `Moved ${moved.length}…`;
-        await tick();
-        sc = FL.stormcast(st, assign, 150, 13);
       }
     } finally { clearing = false; }
-    if (!moved.length) { btn.disabled = false; renderForecast(); toast('No single move clears these storms. Try more free hours, a higher pace, or a later deadline.'); return; }
+    if (!moved.length) { btn.disabled = false; renderForecast(); toast('No move clears these storms without making something else late. Try more free hours, a higher pace, or a later deadline.'); return; }
     for (const fx of moved) { const t = S.tasks.find(x => x.id === fx.task); if (t) t.lock = fx.to; }
-    sel = null; changed(true);
-    toast(`Moved ${moved.length} ${moved.length === 1 ? 'task' : 'tasks'} to clear the storms (${before} before).`, () => { for (const [id, l] of prevLocks) { const t = S.tasks.find(x => x.id === id); if (t) t.lock = l; } changed(true); });
+    sel = null; quietOnce = true; changed(true);
+    const late0 = FL.evalPlan(plan.st, plan.assign).late;
+    toast(`Moved ${moved.length} ${moved.length === 1 ? 'task' : 'tasks'}: ${cur.storms !== before ? `storm days ${before} → ${cur.storms}` : `late tasks ${late0} → ${cur.late}`}.`, () => { for (const [id, l] of prevLocks) { const t = S.tasks.find(x => x.id === id); if (t) t.lock = l; } changed(true); });
   }
   $('clear-all').addEventListener('click', clearAll);
 
@@ -882,6 +990,75 @@
   });
   $('shared-keep').addEventListener('click', () => { sharedPlan = null; $('shared').hidden = true; clearHash(); });
 
+  // ---------- why not the expert ----------
+  function renderExperts() {
+    const box = $('experts'); if (!box || !plan) return;
+    const ex = plan.experts || {}, ids = S.tasks.map(t => t.id).filter(id => ex[id]);
+    const open = S.tasks.filter(t => (Number(t.hours) || 0) - (Number(t.done) || 0) > 0 && plan.sim.tasks[t.id] && plan.sim.tasks[t.id].member).length;
+    if (!open) { box.innerHTML = ''; return; }
+    if (!ids.length) { box.innerHTML = `<div class="xcheck ok"><div class="xh"><span class="xicon" aria-hidden="true">★</span><div><b>Every open task went to the strongest person for its skill.</b><p class="hint">Nobody had to step in for an expert this time.</p></div></div></div>`; return; }
+    box.innerHTML = `<div class="xcheck"><div class="xh"><span class="xicon" aria-hidden="true">★</span><div><b>${open - ids.length} of ${open} open tasks went to the strongest person for the skill.</b><p class="hint">Here is why the other ${ids.length === 1 ? 'one' : ids.length} did not. You can still hand it to the expert, and Undo puts it back.</p></div></div><ul>${ids.map((id, i) => {
+      const e = ex[id], t = S.tasks.find(x => x.id === id);
+      return `<li style="--i:${i}"><div class="xt"><b>${esc(t.title)}</b><span class="xwho"><span class="av" style="--mc:${colorOf(e.who)}">${esc((e.whoName || '?')[0])}</span>${esc(e.whoName)} <span class="dim">instead of</span> <span class="av" style="--mc:${colorOf(e.expert)}">${esc((e.expertName || '?')[0])}</span>${esc(e.expertName)}</span></div><p>${esc(e.text)}</p>${e.kind === 'fixed' ? '' : `<button type="button" class="ghost small" data-give="${esc(id)}" data-to="${esc(e.expert)}">Give it to ${esc(e.expertName)} anyway</button>`}</li>`;
+    }).join('')}</ul></div>`;
+  }
+  $('experts').addEventListener('click', e => {
+    const b = e.target.closest('[data-give]'); if (!b) return;
+    const t = S.tasks.find(x => x.id === b.dataset.give); if (!t) return;
+    const prev = t.lock || '', to = b.dataset.to;
+    t.lock = to; changed(true);
+    toast(`Gave "${t.title}" to ${nameOf(to)}.`, () => { t.lock = prev; changed(true); });
+  });
+
+  // ---------- calendar view ----------
+  let calPage = 0;
+  function renderCalView() {
+    const box = $('calv'); if (!box || !plan) return;
+    const { sim, st } = plan;
+    renderCal();
+    if (calWho && !S.members.some(m => m.id === calWho)) calWho = '';
+    const startDate = FL.parseYmd(S.start), dow = (startDate.getDay() + 6) % 7; // Monday first
+    let last = 0; for (const t of st.tasks) last = Math.max(last, FL.daysBetween(S.start, t.due));
+    for (const t of st.tasks) for (const [d] of sim.alloc[t.id] || []) last = Math.max(last, d);
+    const weeks = Math.max(1, Math.ceil((dow + last + 1) / 7)), pages = Math.max(1, Math.ceil(weeks / 2));
+    calPage = Math.min(Math.max(0, calPage), pages - 1);
+    const byDay = {}, dues = {};
+    for (const t of FL.orderTasks(st.tasks)) {
+      const r = sim.tasks[t.id]; if (!r || !r.member || (calWho && r.member !== calWho)) continue;
+      for (const [d, h] of sim.alloc[t.id] || []) (byDay[d] = byDay[d] || []).push({ t, m: r.member, h });
+      const dd = FL.daysBetween(S.start, t.due); (dues[dd] = dues[dd] || []).push({ t, m: r.member, late: r.late > 0 });
+    }
+    const todayIdx = FL.daysBetween(S.start, today());
+    const head = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<div class="cdow">${x}</div>`).join('');
+    let cells = '';
+    const w0 = calPage * 2;
+    for (let w = w0; w < Math.min(weeks, w0 + 2); w++) for (let k = 0; k < 7; k++) {
+      const d = w * 7 + k - dow, date = FL.addDays(S.start, d), dt = FL.parseYmd(date);
+      const inPlan = d >= 0 && d <= last;
+      const sess = byDay[d] || [], due = dues[d] || [];
+      const hrs = sess.reduce((a, x) => a + x.h, 0);
+      let worst = 0; if (plan.sc && inPlan) for (const m of S.members) if (!m.away && (!calWho || m.id === calWho) && plan.sc.people[m.id] && plan.sc.people[m.id][d]) worst = Math.max(worst, plan.sc.people[m.id][d].storm);
+      const chips = due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V2m0 0h8l-2 3 2 3H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${esc(x.t.title)}</span>`)
+        .concat(sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}"><i></i>${calWho ? '' : esc(nameOf(x.m)) + ' · '}${esc(x.t.title)} <b>${fmtH(x.h)}</b></span>`));
+      const more = chips.length > 4 ? `<span class="more">+${chips.length - 3} more</span>` : '';
+      cells += `<button type="button" class="cday${inPlan ? '' : ' out'}${d === todayIdx ? ' today' : ''}${dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : ''}${due.length ? ' hasdue' : ''}${worst >= 0.5 ? ' stormy' : ''}" data-cday="${d}" ${inPlan ? '' : 'tabindex="-1"'} aria-label="${esc(fmtDate(date))}: ${sess.length} work ${sess.length === 1 ? 'session' : 'sessions'}, ${fmtH(hrs)}${due.length ? ', ' + due.length + ' due' : ''}">
+        <span class="ctop"><span class="cnum">${dt.getDate()}${dt.getDate() === 1 || (w === w0 && k === 0) ? ' <small>' + dt.toLocaleDateString(undefined, { month: 'short' }) + '</small>' : ''}</span>${inPlan && hrs ? `<span class="chrs">${fmtH(hrs)}</span>` : ''}${worst >= 0.5 ? '<span class="cbolt" title="Storm likely">⚡</span>' : ''}</span>
+        <span class="chips">${(chips.length > 4 ? chips.slice(0, 3) : chips).join('')}${more}</span></button>`;
+    }
+    box.innerHTML = head + cells;
+    const a = FL.addDays(S.start, w0 * 7 - dow), b = FL.addDays(S.start, Math.min(weeks, w0 + 2) * 7 - dow - 1);
+    $('calv-title').textContent = `${fmtDate(a)} to ${fmtDate(b)}`;
+    $('calv-prev').disabled = calPage === 0; $('calv-next').disabled = calPage >= pages - 1;
+    const tot = Object.values(byDay).flat().length;
+    $('calv-note').textContent = `${tot} work ${tot === 1 ? 'session' : 'sessions'}${calWho ? ' for ' + nameOf(calWho) : ''}, ${Object.values(dues).flat().length} deadlines. Tap a day to open its plan.`;
+  }
+  $('calv').addEventListener('click', e => {
+    const c = e.target.closest('[data-cday]'); if (!c || c.classList.contains('out')) return;
+    S.day = Math.max(0, +c.dataset.cday); setView('today'); renderToday();
+  });
+  $('calv-prev').addEventListener('click', () => { calPage--; renderCalView(); });
+  $('calv-next').addEventListener('click', () => { calPage++; renderCalView(); });
+
   // ---------- calendar file ----------
   let calWho = '';
   function renderCal() {
@@ -905,8 +1082,8 @@
     lines.push('END:VCALENDAR');
     return { text: lines.map(fold).join('\r\n') + '\r\n', events: n };
   }
-  $('cal-go').addEventListener('click', () => { const c = $('cal'); c.hidden = !c.hidden; $('cal-go').setAttribute('aria-expanded', String(!c.hidden)); if (!c.hidden) renderCal(); });
-  $('cal-pills').addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (!b) return; calWho = b.dataset.cal; renderCal(); });
+  $('cal-go').addEventListener('click', () => { setView('calendar'); renderCalView(); const v = $('view-calendar'); if (v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  $('cal-pills').addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (!b) return; calWho = b.dataset.cal; renderCalView(); });
   $('cal-dl').addEventListener('click', () => {
     if (!plan) return;
     if (calWho && !S.members.some(m => m.id === calWho)) calWho = '';
@@ -935,8 +1112,8 @@
       e.preventDefault(); if (e.key === 'y' || e.shiftKey) redo(); else undo(); return;
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    const views = ['forecast', 'overview', 'timeline', 'today', 'proof'];
-    if (/^[1-5]$/.test(e.key)) { setView(views[+e.key - 1]); }
+    const views = ['forecast', 'overview', 'timeline', 'today', 'calendar', 'proof'];
+    if (/^[1-6]$/.test(e.key)) { setView(views[+e.key - 1]); }
     else if (e.key === '?') { e.preventDefault(); openHelp(); }
     else if (e.key === 's' || e.key === 'S') { if (!$('clear-all').hidden) clearAll(); }
     else if (S.view === 'today' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const b = $(e.key === 'ArrowLeft' ? 'day-prev' : 'day-next'); if (!b.disabled) b.click(); }
