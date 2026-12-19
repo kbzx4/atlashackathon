@@ -215,6 +215,8 @@ ul#flags{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;g
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;font-size:12px;color:var(--dim);font-weight:600;padding:6px 8px}
 td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top}
+#assign td:nth-child(3),#assign td:nth-child(4){white-space:nowrap}
+.todo li .dim{white-space:nowrap}
 td.why{color:var(--mute);font-size:13px}
 tr.bad td:first-child{box-shadow:inset 3px 0 var(--bad)}
 tr.moved td{animation:flashrow 1.8s ease-out}
@@ -229,6 +231,7 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 .gcell.gb{background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 100%,#fff 15%),var(--mc));box-shadow:0 0 10px -3px var(--mc)}
 .gcell.gb.late{background:linear-gradient(180deg,#fb7185,#e11d48)}
 .gcell.gdue{background:transparent;box-shadow:inset -3px 0 var(--bolt)}
+.gcell.gb.gdue{box-shadow:0 0 10px -3px var(--mc),inset -3px 0 var(--bolt)}
 .todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .todo{background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px;border:1px solid rgba(255,255,255,.07);border-top:3px solid var(--mc)}
 .todo ul{margin:6px 0 0;padding-left:18px;font-size:14px}.todo p{margin-top:6px}
@@ -237,6 +240,8 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 #coach-out{white-space:pre-wrap;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;font-size:14.5px}
 #coach-out:empty{display:none}
 #bench h4{font-size:14px;margin:14px 0 8px;color:var(--mute);font-weight:600}
+#bench .load{grid-template-columns:minmax(120px,210px) minmax(0,1fr) auto}
+#bench .lname{font-size:13px}
 #plan-empty{border:1.5px dashed rgba(255,255,255,.18);border-radius:16px;padding:22px;text-align:center}
 #plan-empty b{font-family:Sora;font-size:18px}
 #copy-box textarea{min-height:160px;font-size:14px}
@@ -248,8 +253,9 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 .how .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.25),rgba(167,139,250,.25));border:1px solid rgba(255,255,255,.12);margin-bottom:14px}
 .how .ic svg{width:24px;height:24px}
 .how h3{margin-bottom:6px}.how p{color:var(--mute);font-size:14.5px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-@media(max-width:760px){.stats{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:1060px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.stats{grid-template-columns:1fr}}
 .stat{padding:22px}
 .stat b{display:block;font-family:Sora;font-weight:800;font-size:44px;letter-spacing:-.03em;background:linear-gradient(120deg,#fff,var(--cyan2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .stat p{color:var(--mute);font-size:14.5px;margin-top:4px}
@@ -416,7 +422,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
       </div>
 
       <div class="view" id="view-proof" hidden>
-        <p class="muted">Make 150 random school teams on this device (3 to 5 people, 5 to 10 tasks, 1 to 3 weeks) and plan each one three ways. In our run of 1,000 teams, Crewcast scored 87.5 for fairness against 51.5, and 25% of projects had a late task instead of 68%.</p>
+        <p class="muted">Make 150 random school teams on this device (3 to 5 people, 5 to 10 tasks, 1 to 3 weeks) and plan each one three ways. In our run of 1,000 teams, Crewcast scored 87.5 for fairness against 51.5, 25% of projects had a late task instead of 68%, and teams had 65% fewer storm days.</p>
         <div><button type="button" id="bench-go">Run the test</button></div>
         <div id="bench"></div>
       </div>
@@ -441,6 +447,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 <section class="band" id="proof"><div class="wrap">
   <div class="sechead"><div><span class="eyebrow">Proof</span><h2>Tested on 1,000 school teams</h2></div><p class="muted">A seeded simulator built 1,000 realistic projects and planned each one three ways. You can rerun a smaller version in the planner's Proof tab.</p></div>
   <div class="stats">
+    <div class="glass stat"><b>2.1</b><p>storm days per team</p><span class="vs">6.0 best person · 5.8 whoever volunteers</span></div>
     <div class="glass stat"><b>87.5</b><p>fairness score with Crewcast</p><span class="vs">51.5 best person for each task · 55.5 whoever volunteers</span></div>
     <div class="glass stat"><b>25%</b><p>of projects with a late task</p><span class="vs">68% best person · 66% whoever volunteers</span></div>
     <div class="glass stat"><b>0.12</b><p>overloaded people per team</p><span class="vs">0.60 best person · 0.55 whoever volunteers</span></div>

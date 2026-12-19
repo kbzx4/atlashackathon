@@ -387,7 +387,7 @@
       const dueIdx = FL.daysBetween(S.start, t.due);
       return `<div class="gname" title="${esc(t.title)}">${esc(t.title)}</div>` + days.map((d, i) => {
         const h = worked.get(i);
-        const cls = h ? (i > dueIdx ? 'gb late' : 'gb') : (i === dueIdx ? 'gdue' : '');
+        const cls = (h ? (i > dueIdx ? 'gb late' : 'gb') : '') + (i === dueIdx ? ' gdue' : '');
         return `<div class="gcell ${cls}" style="${h ? '--mc:' + colorOf(r.member) : ''}" title="${h ? esc(nameOf(r.member)) + ': ' + Math.round(h * 10) / 10 + ' h on ' + d : i === dueIdx ? 'deadline' : ''}"></div>`;
       }).join('');
     }).join('');
@@ -605,19 +605,19 @@
   // ---------- benchmark ----------
   $('bench-go').addEventListener('click', () => {
     const btn = $('bench-go'); btn.disabled = true;
-    const N = 150, r = FL.rng(2026), tot = { skill: [0, 0, 0], vol: [0, 0, 0], fair: [0, 0, 0] };
+    const N = 150, r = FL.rng(2026), tot = { skill: [0, 0, 0, 0], vol: [0, 0, 0, 0], fair: [0, 0, 0, 0] };
     let n = 0;
     const step = () => {
       const end = Math.min(N, n + 5);
       for (; n < end; n++) {
         const p = FL.randomProject(r, '2026-12-21');
         const vol = {}; p.tasks.forEach((t, i) => { vol[t.id] = p.members[Math.min(i % p.members.length, Math.floor(r() * p.members.length))].id; });
-        for (const [k, a] of [['skill', FL.skillOnly(p)], ['vol', vol], ['fair', FL.optimize(p, { maxRounds: 30 }).assign]]) { const e = FL.evalPlan(p, a); tot[k][0] += e.score; tot[k][1] += e.late > 0 ? 1 : 0; tot[k][2] += e.over; }
+        for (const [k, a] of [['skill', FL.skillOnly(p)], ['vol', vol], ['fair', FL.optimize(p, { maxRounds: 30 }).assign]]) { const e = FL.evalPlan(p, a); tot[k][0] += e.score; tot[k][1] += e.late > 0 ? 1 : 0; tot[k][2] += e.over; tot[k][3] += FL.stormcast(p, a, 30, 7).stormDays; }
       }
       btn.textContent = `Testing… ${n} of ${N} teams`;
       const rows = [['Best person for each task', 'skill'], ['Whoever volunteers first', 'vol'], ['Crewcast', 'fair']];
       const block = (title, idx, fmt, max) => `<h4>${title}</h4>` + rows.map(([l, k]) => { const v = tot[k][idx] / n; return `<div class="load"><div class="lname">${l}</div><div class="bar"><span class="fill ${k === 'fair' ? 'cy' : 'gray'}" style="width:${Math.min(100, 100 * v / max)}%"></span></div><div class="lval"><b>${fmt(v)}</b></div></div>`; }).join('');
-      $('bench').innerHTML = block('Fairness score (higher is better)', 0, v => String(Math.round(v)), 100) + block('Projects with a late task (lower is better)', 1, v => Math.round(v * 100) + '%', 1) + block('Overloaded people per team (lower is better)', 2, v => v.toFixed(2), 1);
+      $('bench').innerHTML = block('Fairness score (higher is better)', 0, v => String(Math.round(v)), 100) + block('Projects with a late task (lower is better)', 1, v => Math.round(v * 100) + '%', 1) + block('Overloaded people per team (lower is better)', 2, v => v.toFixed(2), 1) + block('Storm days per team (lower is better)', 3, v => v.toFixed(1), Math.max(1, ...['skill', 'vol', 'fair'].map(k => tot[k][3] / n)));
       if (n < N) setTimeout(step, 0); else { btn.disabled = false; btn.textContent = 'Run it again'; }
     };
     step();
