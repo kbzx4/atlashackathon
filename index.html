@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crewcast: the workload forecast for student project teams</title>
+<meta name="claude:search" content="Crewcast is a workload planner and forecast for school project teams. You add teammates with skills and free hours and the tasks, and it splits the work fairly and shows each person's week as a weather forecast, with storm warnings on overload days and one-tap fixes. It looks like a dark night-sky app with glowing glass cards and animated weather icons, similar to a weather app crossed with a task board.">
+<meta name="description" content="Crewcast splits group project work fairly by skills and free time, then forecasts each teammate's week like the weather, so you fix overload days before they happen. Runs in your browser.">
+<meta name="theme-color" content="#070b1f">
+<meta property="og:title" content="Crewcast: see the storm before it hits your team">
+<meta property="og:description" content="Fair task splits and a day-by-day workload storm forecast for student project teams.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23101640'/%3E%3Cpath d='M9 21a5 5 0 0 1 .6-10 7 7 0 0 1 13.2 2.2A4 4 0 0 1 22.5 21z' fill='%2322d3ee'/%3E%3Cpath d='M16.5 15l-3 5h3l-1.5 5 4.5-6.5h-3l2-3.5z' fill='%23facc15'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg0:#060918;--bg1:#0a1030;--bg2:#121a4a;--ink:#eef2ff;--mute:#a9b3d9;--dim:#6f7aa6;--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.09);--edge:rgba(255,255,255,.12);--edge2:rgba(255,255,255,.2);--cyan:#22d3ee;--cyan2:#67e8f9;--sun:#fbbf24;--rain:#60a5fa;--storm:#a78bfa;--bolt:#facc15;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--r:20px;--shadow:0 20px 60px -20px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.06) inset}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;background:var(--bg0);overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(1200px 700px at 85% -10%,rgba(124,58,237,.28),transparent 60%),radial-gradient(900px 600px at -10% 20%,rgba(34,211,238,.16),transparent 60%),radial-gradient(900px 900px at 50% 120%,rgba(37,99,235,.22),transparent 60%),linear-gradient(180deg,var(--bg0),var(--bg1) 40%,var(--bg0))}
+h1,h2,h3,.display{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,3.2vw,40px);font-weight:700}
+h3{font-size:18px;font-weight:600}
+p{margin:0}
+a{color:var(--cyan2)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.muted{color:var(--mute)}.dim{color:var(--dim)}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;color:#000;padding:8px 12px;border-radius:8px;z-index:99}
+/* buttons */
+button,.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#04121a;background:linear-gradient(135deg,var(--cyan2),var(--cyan) 50%,#06b6d4);box-shadow:0 8px 24px -8px rgba(34,211,238,.6),0 1px 0 rgba(255,255,255,.5) inset;transition:transform .15s,box-shadow .2s,background .2s;text-decoration:none}
+button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 12px 30px -8px rgba(34,211,238,.75),0 1px 0 rgba(255,255,255,.5) inset}
+button:active,.btn:active{transform:translateY(0)}
+button.ghost,.btn.ghost{background:var(--glass);color:var(--ink);border-color:var(--edge);box-shadow:none}
+button.ghost:hover,.btn.ghost:hover{background:var(--glass2);border-color:var(--edge2)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default;transform:none}
+:focus-visible{outline:3px solid var(--cyan2);outline-offset:2px}
+/* nav */
+nav{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);background:rgba(6,9,24,.55);border-bottom:1px solid rgba(255,255,255,.06)}
+nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-family:Sora;font-weight:700;font-size:20px;color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.brand svg{width:32px;height:32px}
+nav .links{display:flex;gap:4px;margin-left:auto}
+nav .links a{color:var(--mute);text-decoration:none;font-weight:500;font-size:15px;padding:8px 12px;border-radius:10px}
+nav .links a:hover{color:var(--ink);background:var(--glass)}
+@media(max-width:760px){nav .links{display:none}nav .cta{margin-left:auto}}
+/* hero */
+.hero{position:relative;overflow:hidden;padding:72px 0 64px}
+#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center}
+@media(max-width:960px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero{padding:40px 0}}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--cyan2);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25);padding:6px 12px;border-radius:999px;margin-bottom:22px}
+.kicker i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.hero h1{font-size:clamp(40px,6.2vw,76px);font-weight:800;letter-spacing:-.035em}
+.hero h1 .glow{background:linear-gradient(100deg,#fff 0%,var(--cyan2) 35%,var(--storm) 70%,#fff 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 8s linear infinite}
+@keyframes sheen{to{background-position:-200% 0}}
+.hero .lede{font-size:clamp(17px,1.6vw,20px);color:var(--mute);margin:22px 0 30px;max-width:36em}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero .proof{display:flex;gap:26px;flex-wrap:wrap;margin-top:36px}
+.hero .proof div{font-size:13px;color:var(--mute);max-width:13em;line-height:1.35}
+.hero .proof b{display:block;font-family:Sora;font-size:28px;color:var(--ink);letter-spacing:-.02em;margin-bottom:2px}
+.hero .proof b em{font-style:normal;font-size:14px;color:var(--dim);font-family:Inter;font-weight:500;margin-left:4px}
+/* glass */
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.035));border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}
+.herocard{padding:20px;position:relative;transform:perspective(1400px) rotateY(-7deg) rotateX(3deg);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.herocard:hover{transform:perspective(1400px) rotateY(0) rotateX(0)}
+.herocard::after{content:"";position:absolute;inset:-1px;border-radius:var(--r);padding:1px;background:linear-gradient(140deg,rgba(103,232,249,.6),transparent 35%,transparent 65%,rgba(167,139,250,.6));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.hc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+.hc-head b{font-family:Sora;font-size:15px}
+.hc-head span{font-size:12px;color:var(--mute)}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(167,139,250,.15);color:#c4b5fd;border:1px solid rgba(167,139,250,.35);white-space:nowrap}
+.badge.calm{background:rgba(52,211,153,.12);color:#6ee7b7;border-color:rgba(52,211,153,.35)}
+/* forecast grid */
+.fc{display:grid;grid-template-columns:86px repeat(var(--n),minmax(40px,1fr));gap:6px;align-items:center}
+.fc .who{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fc .who i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--mc);box-shadow:0 0 10px var(--mc)}
+.fc .dh{text-align:center;font-size:11px;color:var(--dim);line-height:1.2;font-weight:600;text-transform:none}
+.fc .dh b{display:block;color:var(--mute);font-size:13px;font-weight:600}
+.fc .dh.due b{color:var(--ink)}.fc .dh.due::after{content:"";display:block;width:5px;height:5px;border-radius:50%;background:var(--bolt);margin:3px auto 0}
+.tile{position:relative;aspect-ratio:1/1.15;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);transition:transform .2s,background .2s,border-color .2s;padding:0;min-height:0;box-shadow:none;color:var(--ink)}
+button.tile{background:rgba(255,255,255,.04);font-weight:600}
+button.tile:hover{transform:translateY(-2px) scale(1.04);background:rgba(255,255,255,.09);box-shadow:none}
+.tile svg{width:68%;height:auto;max-width:44px;overflow:visible}
+.tile small{font-size:10px;font-weight:700;color:var(--mute);line-height:1}
+.tile.storm{background:linear-gradient(180deg,rgba(167,139,250,.28),rgba(91,33,182,.22));border-color:rgba(167,139,250,.55);box-shadow:0 0 22px -6px rgba(167,139,250,.8)}
+.tile.storm small{color:#ddd6fe}
+.tile.rain{background:linear-gradient(180deg,rgba(96,165,250,.18),rgba(30,64,175,.12));border-color:rgba(96,165,250,.35)}
+.tile.sun{background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.03))}
+.tile.off{opacity:.55}
+.tile.sel{outline:2px solid var(--cyan2);outline-offset:2px}
+.fcwrap{overflow-x:auto;padding:4px 2px 8px;margin:0 -2px}
+.fcwrap .fc{min-width:min-content}
+/* weather icons */
+.sunr{transform-origin:24px 24px;animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cloudf{animation:drift 6s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(2.5px)}}
+.drop{animation:fall 1.1s linear infinite}
+.drop:nth-child(2){animation-delay:.35s}.drop:nth-child(3){animation-delay:.7s}
+@keyframes fall{0%{transform:translateY(-3px);opacity:0}30%{opacity:1}100%{transform:translateY(9px);opacity:0}}
+.bolt{animation:flash 2.6s infinite}
+@keyframes flash{0%,62%,70%,100%{opacity:.35}64%,68%{opacity:1;filter:drop-shadow(0 0 6px #facc15)}}
+/* sections */
+section.band{padding:56px 0}
+.sechead{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.sechead p{max-width:40em}
+.eyebrow{font-size:13px;font-weight:600;color:var(--cyan2);margin-bottom:10px;display:block}
+/* planner */
+.planner{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:1060px){.planner{grid-template-columns:minmax(0,1fr)}}
+.panel{padding:18px}
+.tabs{display:flex;gap:4px;padding:4px;background:rgba(0,0,0,.25);border-radius:14px;border:1px solid rgba(255,255,255,.06);margin-bottom:14px}
+.tabs button{flex:1;background:transparent;color:var(--mute);box-shadow:none;min-height:40px;font-size:14px;padding:6px 10px;border-radius:10px}
+.tabs button:hover{transform:none;color:var(--ink);background:rgba(255,255,255,.05);box-shadow:none}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.07));color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 4px 14px -6px rgba(0,0,0,.6)}
+.tabs .n{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:999px;font-size:11px;background:rgba(255,255,255,.1);color:var(--mute);margin-left:2px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute);font-weight:500}
+label.check{flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--ink)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;min-height:44px;width:100%;transition:border-color .2s,background .2s}
+input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.22)}
+input:focus,select:focus,textarea:focus{border-color:var(--cyan);background:rgba(0,0,0,.4);outline:none;box-shadow:0 0 0 3px rgba(34,211,238,.2)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+select option{background:#101640;color:var(--ink)}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--cyan)}
+input[type=range]{accent-color:var(--cyan);padding:0;background:none;border:0;box-shadow:none}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.6}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+textarea{min-height:100px;resize:vertical;line-height:1.5}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.row.end{justify-content:space-between;align-items:center}
+.grow{flex:1 1 150px}.num{flex:0 1 104px}
+.card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;margin-bottom:10px;transition:border-color .2s,background .2s}
+.card:hover{border-color:rgba(255,255,255,.16)}
+details.card>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:12px 14px;min-height:58px;border-radius:16px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card[open]{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+.av{grid-row:1/3;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-family:Sora;font-weight:700;font-size:14px;color:#04121a;background:var(--mc);box-shadow:0 0 18px -4px var(--mc)}
+.task .av{width:10px;height:34px;border-radius:6px}
+.sname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sname em{font-style:normal;font-size:12px;font-weight:600;color:var(--bad);margin-left:6px}
+.ssub{grid-column:2;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chev{grid-row:1/3;grid-column:3;width:9px;height:9px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);transition:transform .25s;margin:0 6px}
+details[open]>summary .chev{transform:rotate(225deg)}
+details.card .body{display:flex;flex-direction:column;gap:12px;padding:2px 14px 16px;animation:open .25s ease-out}
+@keyframes open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.lab{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:500}
+.skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+button.skill{min-height:42px;padding:6px 10px;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(255,255,255,.1);border-radius:11px;justify-content:space-between;font-weight:500;font-size:13.5px;box-shadow:none}
+button.skill:hover{transform:none;background:rgba(255,255,255,.07);box-shadow:none}
+.skill i{display:inline-flex;gap:3px}.skill i b{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.15);transition:background .2s,box-shadow .2s}
+.skill i b.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.skill.lv3{border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.08)}
+.skill.lv0 span{color:var(--dim)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+button.chip{min-height:34px;padding:4px 12px;font-size:13px;background:rgba(251,113,133,.1);color:#fecdd3;border:1px solid rgba(251,113,133,.3);box-shadow:none;border-radius:999px}
+.empty{border:1.5px dashed rgba(255,255,255,.18);border-radius:16px;padding:20px;margin-bottom:10px}
+.empty b{font-family:Sora;font-size:17px}.empty p{margin:6px 0 14px;color:var(--mute)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{font-size:13px;color:var(--dim)}
+#note{min-height:1.4em;font-size:14px;color:var(--cyan2);font-weight:600;margin:0 0 10px}
+.samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.samples button{flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:12px;min-height:72px;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(255,255,255,.1);box-shadow:none;font-size:14px}
+.samples button small{color:var(--mute);font-weight:500;font-size:12px}
+.samples button:hover{border-color:rgba(34,211,238,.5);box-shadow:none}
+@media(max-width:520px){.samples{grid-template-columns:1fr}}
+/* board */
+.board{padding:20px;display:flex;flex-direction:column;gap:20px}
+.boardhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.ring{position:relative;width:132px;height:132px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center}
+.ring .big{font-family:Sora;font-weight:800;font-size:40px;line-height:1;letter-spacing:-.03em}
+.ring small{font-size:11px;color:var(--mute);margin-top:3px}
+#ring-fg{transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}
+.kpi b{display:block;font-family:Sora;font-size:24px;font-weight:700;letter-spacing:-.02em}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi.storm b{color:#c4b5fd}.kpi.late b{color:var(--bad)}.kpi.odds b{color:var(--cyan2)}
+#score-note{font-family:Sora;font-weight:600;font-size:18px;margin-bottom:10px}
+#compare{font-size:13.5px;color:var(--mute);margin-top:10px}
+@media(max-width:600px){.boardhead{grid-template-columns:1fr}.ring{width:110px;height:110px}.ring .big{font-size:34px}}
+.views{display:flex;gap:4px;padding:4px;background:rgba(0,0,0,.25);border-radius:14px;border:1px solid rgba(255,255,255,.06);overflow-x:auto}
+.views button{flex:1 0 auto;background:transparent;color:var(--mute);box-shadow:none;min-height:40px;font-size:14px;padding:6px 14px;border-radius:10px}
+.views button:hover{transform:none;color:var(--ink);background:rgba(255,255,255,.05);box-shadow:none}
+.views button[aria-selected=true]{background:linear-gradient(180deg,rgba(34,211,238,.25),rgba(34,211,238,.1));color:var(--ink);box-shadow:0 0 0 1px rgba(34,211,238,.4) inset}
+.view{display:flex;flex-direction:column;gap:18px}
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.vh h3{font-size:17px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:20px;height:20px}
+/* storm drawer */
+#storm{border-radius:16px;padding:16px;background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(34,211,238,.08));border:1px solid rgba(167,139,250,.4);display:grid;gap:10px;animation:open .3s ease-out}
+#storm h3{font-size:17px}
+#storm .why{color:var(--mute);font-size:14px}
+#storm .fix{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px}
+#storm .fix p{flex:1 1 220px;font-size:14px}
+ul#flags{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+#flags li{padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-left:4px solid var(--ok);font-size:14.5px}
+#flags li.bad{border-left-color:var(--bad)}#flags li.warn{border-left-color:var(--warn)}#flags li.storm{border-left-color:var(--storm)}
+.load{display:grid;grid-template-columns:minmax(80px,150px) minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:10px}
+.lname{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lname i{width:9px;height:9px;border-radius:50%;background:var(--mc);flex:none}
+.bar{height:12px;background:rgba(255,255,255,.07);border-radius:999px;overflow:hidden}
+.fill{display:block;height:100%;border-radius:999px;transition:width .6s cubic-bezier(.2,.8,.2,1);background:linear-gradient(90deg,var(--mc),color-mix(in srgb,var(--mc) 60%,#fff))}
+.fill.warn{background:linear-gradient(90deg,#f59e0b,var(--sun))}.fill.bad{background:linear-gradient(90deg,#e11d48,var(--bad))}.fill.gray{background:linear-gradient(90deg,#475569,#64748b)}.fill.cy{background:linear-gradient(90deg,#0891b2,var(--cyan2))}
+.fill.off{background:repeating-linear-gradient(45deg,rgba(255,255,255,.15) 0 6px,transparent 6px 12px)}
+.lval{font-size:13px;color:var(--mute);white-space:nowrap}
+.lval b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--dim);font-weight:600;padding:6px 8px}
+td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top}
+td.why{color:var(--mute);font-size:13px}
+tr.bad td:first-child{box-shadow:inset 3px 0 var(--bad)}
+tr.moved td{animation:flashrow 1.8s ease-out}
+@keyframes flashrow{0%{background:rgba(34,211,238,.22)}100%{background:transparent}}
+.pin{font-size:11px;background:rgba(255,255,255,.12);border-radius:6px;padding:1px 6px;margin-left:4px;color:var(--mute)}
+.odds{font-family:Sora;font-weight:700}.odds.ok{color:var(--ok)}.odds.warn{color:var(--warn)}.odds.bad{color:var(--bad)}
+.tl{display:grid;grid-template-columns:150px repeat(var(--n),minmax(22px,1fr));gap:4px;font-size:11px;min-width:min-content}
+.tl .gname{font-weight:600;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;align-self:center;color:var(--mute)}
+.gday{text-align:center;color:var(--dim);line-height:1.2;font-weight:600}
+.gday.due{color:var(--ink)}
+.gcell{height:20px;border-radius:5px;background:rgba(255,255,255,.05)}
+.gcell.gb{background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 100%,#fff 15%),var(--mc));box-shadow:0 0 10px -3px var(--mc)}
+.gcell.gb.late{background:linear-gradient(180deg,#fb7185,#e11d48)}
+.gcell.gdue{background:transparent;box-shadow:inset -3px 0 var(--bolt)}
+.todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.todo{background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px;border:1px solid rgba(255,255,255,.07);border-top:3px solid var(--mc)}
+.todo ul{margin:6px 0 0;padding-left:18px;font-size:14px}.todo p{margin-top:6px}
+.daynav{display:flex;gap:10px;align-items:center}
+.daynav b{flex:1;text-align:center;font-family:Sora;font-size:18px}
+#coach-out{white-space:pre-wrap;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;font-size:14.5px}
+#coach-out:empty{display:none}
+#bench h4{font-size:14px;margin:14px 0 8px;color:var(--mute);font-weight:600}
+#plan-empty{border:1.5px dashed rgba(255,255,255,.18);border-radius:16px;padding:22px;text-align:center}
+#plan-empty b{font-family:Sora;font-size:18px}
+#copy-box textarea{min-height:160px;font-size:14px}
+/* how */
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:960px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.how{grid-template-columns:1fr}}
+.how .glass{padding:20px}
+.how .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.25),rgba(167,139,250,.25));border:1px solid rgba(255,255,255,.12);margin-bottom:14px}
+.how .ic svg{width:24px;height:24px}
+.how h3{margin-bottom:6px}.how p{color:var(--mute);font-size:14.5px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.stats{grid-template-columns:1fr}}
+.stat{padding:22px}
+.stat b{display:block;font-family:Sora;font-weight:800;font-size:44px;letter-spacing:-.03em;background:linear-gradient(120deg,#fff,var(--cyan2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat p{color:var(--mute);font-size:14.5px;margin-top:4px}
+.stat .vs{display:block;font-size:13px;color:var(--dim);margin-top:8px}
+footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid rgba(255,255,255,.06);margin-top:30px}
+/* toast + pill */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,24px);opacity:0;transition:.3s cubic-bezier(.2,.8,.2,1);background:rgba(16,22,64,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);border:1px solid var(--edge2);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;max-width:min(600px,calc(100vw - 24px));box-shadow:0 20px 50px -10px rgba(0,0,0,.7);z-index:40;font-size:14.5px}
+#toast.show{transform:translate(-50%,0);opacity:1}
+#toast button{min-height:34px;padding:4px 14px}
+#pill{position:fixed;right:14px;bottom:14px;z-index:35;display:none;border-radius:999px}
+@media(max-width:1060px){#pill.show{display:inline-flex}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.herocard{transform:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#planner">Skip to the planner</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+    <linearGradient id="g-cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+    <linearGradient id="g-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+    <linearGradient id="g-rain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0e7ff"/><stop offset="1" stop-color="#93c5fd"/></linearGradient>
+  </defs>
+</svg>
+
+<nav aria-label="Main"><div class="wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#141b52"/><path d="M9 21a5 5 0 0 1 .6-10 7 7 0 0 1 13.2 2.2A4 4 0 0 1 22.5 21z" fill="#22d3ee"/><path d="M16.5 15l-3 5h3l-1.5 5 4.5-6.5h-3l2-3.5z" fill="#facc15"/></svg>Crewcast</a>
+  <div class="links"><a href="#planner">Planner</a><a href="#how">How it works</a><a href="#proof">Proof</a></div>
+  <a class="btn cta" href="#planner">Open the planner</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <span class="kicker"><i></i>Workload forecast for student project teams</span>
+      <h1>See the storm <span class="glow">before it hits</span> your team.</h1>
+      <p class="lede">Crewcast splits group project work fairly by skills and free time, then forecasts every teammate's week like the weather. Overload days show up as storms, days ahead, with a one-tap fix.</p>
+      <div class="ctas"><a class="btn" href="#planner">Plan your crew</a><a class="btn ghost" href="#how">How it works</a></div>
+      <div class="proof">
+        <div><b>87.5<em>/100</em></b>fairness, against 51.5 for "best person for each task"</div>
+        <div><b>25%<em>vs 68%</em></b>of projects with a late task, in 1,000 simulated teams</div>
+        <div><b>0</b>logins or servers. It all runs in your browser</div>
+      </div>
+    </div>
+    <div class="glass herocard" aria-label="Sample forecast">
+      <div class="hc-head"><div><b id="hc-title">Sample crew forecast</b><br><span id="hc-sub"></span></div><span class="badge" id="hc-badge"></span></div>
+      <div class="fcwrap"><div class="fc" id="hero-fc"></div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band" id="planner"><div class="wrap">
+  <div class="sechead"><div><span class="eyebrow">The planner</span><h2>Your crew, your week, your forecast</h2></div><p class="muted">Change anything on the left and the plan and forecast on the right update instantly. The sample crew is made up; load your own on the Project tab.</p></div>
+  <div class="planner">
+    <section class="glass panel" aria-label="Your project">
+      <div class="tabs" role="tablist" aria-label="Edit">
+        <button type="button" role="tab" data-tab="project" aria-controls="pane-project">Project</button>
+        <button type="button" role="tab" data-tab="team" aria-controls="pane-team">Crew <span class="n" id="n-team">0</span></button>
+        <button type="button" role="tab" data-tab="tasks" aria-controls="pane-tasks">Tasks <span class="n" id="n-tasks">0</span></button>
+      </div>
+      <p id="note" role="status" aria-live="polite"></p>
+
+      <div class="pane stack" id="pane-project">
+        <div><span class="lab">Start from a sample crew</span>
+          <div class="samples">
+            <button type="button" data-sample="science">Science fair<small>4 people · 10 days</small></button>
+            <button type="button" data-sample="hackathon">Hackathon<small>3 people · 3 days</small></button>
+            <button type="button" data-sample="magazine">Class magazine<small>5 people · 2 weeks</small></button>
+          </div>
+        </div>
+        <label>Project name<input id="p-name" maxlength="80" autocomplete="off"></label>
+        <div class="row">
+          <label class="grow">Plan starts<input id="p-start" type="date"></label>
+          <label class="grow">Final deadline<input id="p-deadline" type="date"></label>
+        </div>
+        <label>Safety buffer <output id="p-factor-out"></output><input id="p-factor" type="range" min="1" max="2" step="0.1"></label>
+        <p class="hint">Students in one study expected a thesis to take 33.9 days and needed 55.5 (Buehler, Griffin and Ross, 1994). Every estimate is multiplied by this buffer.</p>
+        <div class="card" style="padding:14px">
+          <label>Paste your to-do list, one task per line<textarea id="parse-text" maxlength="4000" placeholder="Make the poster 3h by Monday&#10;Write the report, 4 hours, 22 Dec&#10;Code the arduino alarm in 5 days&#10;Rehearse the pitch 45 min tomorrow"></textarea></label>
+          <div class="actions" style="margin-top:10px"><button type="button" id="parse-go">Turn into tasks</button></div>
+          <p class="hint" style="margin-top:8px">Reads hours and dates from each line. A small model on this device, trained on 594 example school tasks, guesses the skill (34 of 35 unseen tasks right).</p>
+        </div>
+        <div class="card" style="padding:14px">
+          <label>Or describe the project<textarea id="ai-text" maxlength="1500" placeholder="A working model of a rainwater harvesting system for our science exhibition, with a poster and a short talk."></textarea></label>
+          <div class="row" style="margin-top:10px">
+            <button type="button" class="ghost" id="ai-go">Suggest tasks</button>
+            <label class="grow">or a template<select id="p-tpl"></select></label>
+            <button type="button" class="ghost" id="use-tpl">Use</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="ghost" id="export">Save project file</button>
+          <label class="btn ghost" for="import-file" style="flex-direction:row;font-size:15px;color:var(--ink)">Open file<input type="file" id="import-file" accept=".json,application/json"></label>
+          <button type="button" class="ghost danger" id="clear">Start empty</button>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-team" hidden>
+        <div id="team"></div>
+        <button type="button" id="add-member">Add a teammate</button>
+        <p class="hint" style="margin-top:10px">Free hours means time they can really give to this project on a normal school day or weekend day, after classes, tuition and homework.</p>
+      </div>
+
+      <div class="pane" id="pane-tasks" hidden>
+        <div id="tasks"></div>
+        <button type="button" id="add-task">Add a task</button>
+        <p class="hint" style="margin-top:10px">Set "Who" only when a task must go to one person. Fill "Done h" as you work and the forecast updates.</p>
+      </div>
+    </section>
+
+    <section class="glass board" id="board" aria-label="Plan and forecast">
+      <div class="boardhead">
+        <div class="ring" role="img" aria-labelledby="score-label">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="url(#g-ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+          <div class="num"><span class="big" id="score">0</span><small id="score-label">fairness / 100</small></div>
+        </div>
+        <div>
+          <p id="score-note"></p>
+          <div class="kpis">
+            <div class="kpi storm"><b id="k-storms">0</b><span>storm days ahead</span></div>
+            <div class="kpi odds"><b id="k-odds">–</b><span>chance all on time</span></div>
+            <div class="kpi late"><b id="k-late">0</b><span>late tasks</span></div>
+          </div>
+          <p id="compare"></p>
+        </div>
+      </div>
+      <div id="plan-empty" hidden><b>Your forecast appears here.</b><p class="muted" style="margin-top:6px">Add at least one teammate and one task, or pick a sample crew on the Project tab.</p></div>
+
+      <div class="views" role="tablist" aria-label="Plan views">
+        <button type="button" role="tab" data-view="forecast" aria-controls="view-forecast">Forecast</button>
+        <button type="button" role="tab" data-view="overview" aria-controls="view-overview">Who does what</button>
+        <button type="button" role="tab" data-view="timeline" aria-controls="view-timeline">Timeline</button>
+        <button type="button" role="tab" data-view="today" aria-controls="view-today">Day plan</button>
+        <button type="button" role="tab" data-view="proof" aria-controls="view-proof">Proof</button>
+      </div>
+
+      <div class="view" id="view-forecast">
+        <div class="vh"><h3>Workload forecast</h3><span class="hint" id="fc-note"></span></div>
+        <div class="fcwrap"><div class="fc" id="fc"></div></div>
+        <div class="legend" id="legend"></div>
+        <div id="storm" hidden></div>
+        <div><h3 style="margin-bottom:10px">Warnings</h3><ul id="flags" aria-live="polite"></ul></div>
+      </div>
+
+      <div class="view" id="view-overview" hidden>
+        <div><h3 style="margin-bottom:12px">Everyone's load</h3><div id="loads"></div><p class="hint">Hours of work for each person, out of the free hours they have before the last deadline.</p></div>
+        <div><h3 style="margin-bottom:8px">Who does what, and why</h3>
+          <div style="overflow-x:auto"><table class="stack-t"><thead><tr><th>Task</th><th>Who</th><th>Hours</th><th>When</th><th>On time</th><th>Why</th></tr></thead><tbody id="assign"></tbody></table></div>
+        </div>
+      </div>
+
+      <div class="view" id="view-timeline" hidden>
+        <div><h3 style="margin-bottom:10px">Task timeline</h3><div class="fcwrap"><div id="gantt" class="tl"></div></div>
+        <div class="legend" style="margin-top:8px"><span>Bars are coloured by person. Red is work after a deadline; the yellow line is the deadline.</span></div></div>
+      </div>
+
+      <div class="view" id="view-today" hidden>
+        <div class="daynav"><button type="button" class="ghost" id="day-prev" aria-label="Previous day">←</button><b id="day-label"></b><button type="button" class="ghost" id="day-next" aria-label="Next day">→</button></div>
+        <div class="todos" id="today"></div>
+        <div class="actions"><button type="button" class="ghost" id="copy-today">Copy this day's list</button><button type="button" class="ghost" id="coach-go">Write a team message</button></div>
+        <p id="coach-out" aria-live="polite"></p>
+      </div>
+
+      <div class="view" id="view-proof" hidden>
+        <p class="muted">Make 150 random school teams on this device (3 to 5 people, 5 to 10 tasks, 1 to 3 weeks) and plan each one three ways. In our run of 1,000 teams, Crewcast scored 87.5 for fairness against 51.5, and 25% of projects had a late task instead of 68%.</p>
+        <div><button type="button" id="bench-go">Run the test</button></div>
+        <div id="bench"></div>
+      </div>
+
+      <div class="actions"><button type="button" class="ghost" id="copy">Copy plan for the group chat</button><span class="hint" id="busy" hidden>Updating…</span></div>
+      <div id="copy-box" hidden><textarea id="copy-out" readonly aria-label="Text to copy"></textarea></div>
+      <p class="hint" id="plan-time"></p>
+    </section>
+  </div>
+</div></section>
+
+<section class="band" id="how"><div class="wrap">
+  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four engines, one tap</h2></div><p class="muted">No cloud, no account. Everything below runs in plain JavaScript on your phone or laptop, in well under a second.</p></div>
+  <div class="how">
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></div><h3>Fair split</h3><p>A greedy start, then hundreds of task moves and swaps, scored on lateness, skill fit and how evenly the load is spread.</p></div>
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Real days</h3><p>Each task is laid onto each person's free hours, school days and weekends, around exams, in the right order.</p></div>
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round"><path d="M7 16a4 4 0 0 1 .5-8 6 6 0 0 1 11 2 3 3 0 0 1-.5 6z"/><path d="M12 13l-2 4h3l-1 4"/></svg></div><h3>Storm forecast</h3><p>300 replays with realistic overruns give every person, every day, a chance of overload. Storms come with a one-tap fix.</p></div>
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/><path d="M18 14l2 2-2 2"/></svg></div><h3>Reads your list</h3><p>Paste a messy to-do list. Rules read the hours and dates, and an on-device Naive Bayes model picks the skill.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="proof"><div class="wrap">
+  <div class="sechead"><div><span class="eyebrow">Proof</span><h2>Tested on 1,000 school teams</h2></div><p class="muted">A seeded simulator built 1,000 realistic projects and planned each one three ways. You can rerun a smaller version in the planner's Proof tab.</p></div>
+  <div class="stats">
+    <div class="glass stat"><b>87.5</b><p>fairness score with Crewcast</p><span class="vs">51.5 best person for each task · 55.5 whoever volunteers</span></div>
+    <div class="glass stat"><b>25%</b><p>of projects with a late task</p><span class="vs">68% best person · 66% whoever volunteers</span></div>
+    <div class="glass stat"><b>0.12</b><p>overloaded people per team</p><span class="vs">0.60 best person · 0.55 whoever volunteers</span></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Crewcast, made for the ATLAS Hackathon 2026, topic MG4 Team Workload Balancer. Sample crews and names are made up. Nothing you type leaves your device.</div></footer>
+
+<div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
+<button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;storms ↓</button>
+
+<script src="skill_model.js"></script>
+<script src="engine.js"></script>
+<script src="templates.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
