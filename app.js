@@ -92,7 +92,11 @@
   S.view = S.view || 'forecast';
   let plan = null, prevPlan = null, userChange = false, sel = null;
   const openCards = new Set();
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+  let remoteApplying = false;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+    if (!remoteApplying && window.CrewcastSync) window.CrewcastSync.localChange();
+  }
   const colorOf = id => COLORS[Math.max(0, S.members.findIndex(m => m.id === id)) % COLORS.length];
   const nameOf = id => (S.members.find(m => m.id === id) || {}).name || 'nobody';
   const fmtDate = s => FL.parseYmd(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -251,7 +255,7 @@
     const setRing = v => { ring.style.strokeDashoffset = String(C - C * Math.max(0, Math.min(100, v)) / 100); };
     if (reduced() || !Number.isFinite(from) || from === to) { el.textContent = to; setRing(to); return; }
     const t0 = performance.now(), dur = 600;
-    const step = now => { if (tok !== animTok) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = Math.round(from + (to - from) * e); el.textContent = v; setRing(v); if (k < 1) requestAnimationFrame(step); };
+    const step = now => { if (tok !== animTok) return; const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3), v = Math.round(from + (to - from) * e); el.textContent = v; setRing(v); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
 
@@ -587,20 +591,35 @@
     say('Saved crewcast-project.json. Share it so the whole crew sees the same plan.');
   });
   $('import-file').addEventListener('change', async e => { const f = e.target.files[0]; if (f && f.size < 500000) importText(await f.text()); e.target.value = ''; });
+  function cleanState(d) {
+    if (!d || !Array.isArray(d.members) || !Array.isArray(d.tasks)) throw new Error('shape');
+    const okDate = x => /^\d{4}-\d{2}-\d{2}$/.test(x);
+    return {
+      project: String(d.project || '').slice(0, 80), start: okDate(d.start) ? d.start : today(), deadline: okDate(d.deadline) ? d.deadline : FL.addDays(today(), 10), factor: Math.min(2, Math.max(1, Number(d.factor) || 1.3)),
+      members: d.members.slice(0, 8).map(m => ({ id: String(m.id || newId('m')).slice(0, 40), name: String(m.name || 'Teammate').slice(0, 30), weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(3, Math.max(0, Number((m.skills || {})[k]) || 0))])), learn: SKILLS.includes(m.learn) ? m.learn : '', away: !!m.away, off: (Array.isArray(m.off) ? m.off : []).filter(okDate).slice(0, 60) })),
+      tasks: d.tasks.slice(0, 40).map(t => ({ id: String(t.id || newId('t')).slice(0, 40), title: String(t.title || 'Task').slice(0, 60), skill: SKILLS.includes(t.skill) ? t.skill : 'research', hours: Math.min(80, Math.max(0, Number(t.hours) || 1)), done: Math.max(0, Number(t.done) || 0), due: okDate(t.due) ? t.due : FL.addDays(today(), 7), after: (Array.isArray(t.after) ? t.after : []).map(String).slice(0, 1), lock: t.lock ? String(t.lock) : '' })),
+    };
+  }
   function importText(text) {
     try {
-      const d = JSON.parse(text);
-      if (!d || !Array.isArray(d.members) || !Array.isArray(d.tasks)) throw new Error('shape');
-      const okDate = x => /^\d{4}-\d{2}-\d{2}$/.test(x);
-      S = {
-        project: String(d.project || '').slice(0, 80), start: okDate(d.start) ? d.start : today(), deadline: okDate(d.deadline) ? d.deadline : FL.addDays(today(), 10), factor: Math.min(2, Math.max(1, Number(d.factor) || 1.3)),
-        members: d.members.slice(0, 8).map(m => ({ id: String(m.id || newId('m')).slice(0, 40), name: String(m.name || 'Teammate').slice(0, 30), weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(3, Math.max(0, Number((m.skills || {})[k]) || 0))])), learn: SKILLS.includes(m.learn) ? m.learn : '', away: !!m.away, off: (Array.isArray(m.off) ? m.off : []).filter(okDate).slice(0, 60) })),
-        tasks: d.tasks.slice(0, 40).map(t => ({ id: String(t.id || newId('t')).slice(0, 40), title: String(t.title || 'Task').slice(0, 60), skill: SKILLS.includes(t.skill) ? t.skill : 'research', hours: Math.min(80, Math.max(0, Number(t.hours) || 1)), done: Math.max(0, Number(t.done) || 0), due: okDate(t.due) ? t.due : FL.addDays(today(), 7), after: (Array.isArray(t.after) ? t.after : []).map(String).slice(0, 1), lock: t.lock ? String(t.lock) : '' })),
-        tab: 'team', view: 'forecast', day: 0, sample: '',
-      };
+      S = { ...cleanState(JSON.parse(text)), tab: 'team', view: 'forecast', day: 0, sample: '' };
       plan = null; sel = null; openCards.clear(); renderProject(); changed(true); setTab('team'); say('Opened the project file.');
     } catch (e) { say('That is not a Crewcast project file.'); }
   }
+
+  // ---------- shared teams (sync.js signs in and talks to the server) ----------
+  window.CrewcastApp = {
+    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, members: S.members, tasks: S.tasks })); },
+    apply(state, who) {
+      remoteApplying = true;
+      try {
+        S = { ...cleanState(state), tab: S.tab || 'team', view: S.view || 'forecast', day: S.day || 0, sample: '' };
+        plan = null; sel = null; renderProject(); renderTeam(); renderTasks(); setTab(S.tab); save(); replan();
+        if (who) toast(`${who} updated the plan.`);
+      } catch (e) { /* a bad shared plan never replaces a good local one */ } finally { remoteApplying = false; }
+    },
+    say,
+  };
 
   // ---------- benchmark ----------
   $('bench-go').addEventListener('click', () => {

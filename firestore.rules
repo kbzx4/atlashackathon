@@ -1,0 +1,69 @@
+rules_version = '2';
+// Crewcast: only team members can see or change a team. Anyone signed in who has
+// the 8-character team code can add themselves to that team, and nothing else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function teamKeys() {
+      return ['name', 'owner', 'members', 'names', 'code', 'state', 'rev', 'client', 'updatedBy', 'updatedAt', 'lastJoinCode'];
+    }
+
+    match /teams/{teamId} {
+      allow get, list: if signedIn() && me() in resource.data.members;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(teamKeys())
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.names.keys().hasOnly([me()])
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.state is map
+        && request.resource.data.rev is int
+        && request.resource.data.updatedBy == me();
+
+      // A member edits the shared plan, renames the team, or leaves it.
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.keys().hasOnly(teamKeys())
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'names', 'members', 'state', 'rev', 'client', 'updatedBy', 'updatedAt'])
+        && request.resource.data.updatedBy == me()
+        && request.resource.data.state is map
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && (
+          (request.resource.data.members == resource.data.members
+            && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]))
+          || (me() != resource.data.owner
+            && request.resource.data.members == resource.data.members.removeAll([me()])
+            && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]))
+        );
+
+      // Someone with the code joins: they may only add themselves.
+      allow update: if signedIn() && !(me() in resource.data.members)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names', 'lastJoinCode'])
+        && request.resource.data.lastJoinCode == resource.data.code
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && request.resource.data.members.size() <= 30
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
+        && request.resource.data.names[me()] is string && request.resource.data.names[me()].size() <= 40;
+
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    match /codes/{code} {
+      // Looking up one code you were given is allowed; listing all codes is not.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['teamId'])
+        && getAfter(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.owner == me()
+        && getAfter(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.code == code;
+      allow update: if false;
+      allow delete: if signedIn()
+        && get(/databases/$(database)/documents/teams/$(resource.data.teamId)).data.owner == me();
+    }
+  }
+}

@@ -230,7 +230,7 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 .gcell{height:20px;border-radius:5px;background:rgba(255,255,255,.05)}
 .gcell.gb{background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 100%,#fff 15%),var(--mc));box-shadow:0 0 10px -3px var(--mc)}
 .gcell.gb.late{background:linear-gradient(180deg,#fb7185,#e11d48)}
-.gcell.gdue{background:transparent;box-shadow:inset -3px 0 var(--bolt)}
+.gcell.gdue:not(.gb){background:transparent;box-shadow:inset -3px 0 var(--bolt)}
 .gcell.gb.gdue{box-shadow:0 0 10px -3px var(--mc),inset -3px 0 var(--bolt)}
 .todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .todo{background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px;border:1px solid rgba(255,255,255,.07);border-top:3px solid var(--mc)}
@@ -268,6 +268,25 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 #pill{position:fixed;right:14px;bottom:14px;z-index:35;display:none;border-radius:999px}
 @media(max-width:1060px){#pill.show{display:inline-flex}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.herocard{transform:none}}
+
+/* team bar */
+.authnav{min-height:38px;padding:6px 14px;font-size:14px}
+.authnav.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
+.teambar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:14px;border-radius:14px;background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.25)}
+.teambar.live{background:rgba(52,211,153,.07);border-color:rgba(52,211,153,.35)}
+.tb-text{flex:1 1 220px;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.tb-text span{color:var(--mute);font-size:13px;line-height:1.45}
+.tb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399;margin-right:8px;vertical-align:middle;animation:tbp 2s infinite}
+@keyframes tbp{50%{opacity:.4}}
+.tb-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.teambar button{min-height:38px;padding:6px 14px;font-size:14px}
+.tb-google{background:#fff;color:#1f2937;box-shadow:0 6px 18px -8px rgba(255,255,255,.5)}
+.tb-google:hover{background:#f3f4f6}
+.tb-code{font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid var(--edge)}
+.tb-join input{width:190px;min-height:38px;text-transform:uppercase;letter-spacing:.05em}
+.tb-err{flex-basis:100%;margin:0;color:#fda4af;font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion: reduce){.tb-dot{animation:none}}
 </style>
 </head>
 <body>
@@ -284,6 +303,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 <nav aria-label="Main"><div class="wrap">
   <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#141b52"/><path d="M9 21a5 5 0 0 1 .6-10 7 7 0 0 1 13.2 2.2A4 4 0 0 1 22.5 21z" fill="#22d3ee"/><path d="M16.5 15l-3 5h3l-1.5 5 4.5-6.5h-3l2-3.5z" fill="#facc15"/></svg>Crewcast</a>
   <div class="links"><a href="#planner">Planner</a><a href="#how">How it works</a><a href="#proof">Proof</a></div>
+  <button type="button" class="ghost authnav" id="auth-nav" hidden>Sign in</button>
   <a class="btn cta" href="#planner">Open the planner</a>
 </div></nav>
 
@@ -298,7 +318,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
       <div class="proof">
         <div><b>87.5<em>/100</em></b>fairness, against 51.5 for "best person for each task"</div>
         <div><b>25%<em>vs 68%</em></b>of projects with a late task, in 1,000 simulated teams</div>
-        <div><b>0</b>logins or servers. It all runs in your browser</div>
+        <div><b>0</b>logins needed. It runs in your browser; sign in only to plan live with your crew</div>
       </div>
     </div>
     <div class="glass herocard" aria-label="Sample forecast">
@@ -313,6 +333,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
   <div class="sechead"><div><span class="eyebrow">The planner</span><h2>Your crew, your week, your forecast</h2></div><p class="muted">Change anything on the left and the plan and forecast on the right update instantly. The sample crew is made up; load your own on the Project tab.</p></div>
   <div class="planner">
     <section class="glass panel" aria-label="Your project">
+      <div id="teambar" class="teambar" hidden aria-live="polite"></div>
       <div class="tabs" role="tablist" aria-label="Edit">
         <button type="button" role="tab" data-tab="project" aria-controls="pane-project">Project</button>
         <button type="button" role="tab" data-tab="team" aria-controls="pane-team">Crew <span class="n" id="n-team">0</span></button>
@@ -455,7 +476,7 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 </div></section>
 </main>
 
-<footer><div class="wrap">Crewcast, made for the ATLAS Hackathon 2026, topic MG4 Team Workload Balancer. Sample crews and names are made up. Nothing you type leaves your device.</div></footer>
+<footer><div class="wrap">Crewcast, made for the ATLAS Hackathon 2026, topic MG4 Team Workload Balancer. Sample crews and names are made up. Nothing you type leaves your device unless you sign in and share it with your team.</div></footer>
 
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;storms ↓</button>
@@ -464,5 +485,9 @@ footer{padding:36px 0 60px;color:var(--dim);font-size:13px;border-top:1px solid 
 <script src="engine.js"></script>
 <script src="templates.js"></script>
 <script src="app.js"></script>
+<script src="firebase-config.js"></script>
+<script src="sync-core.js"></script>
+<script src="sync-ui.js"></script>
+<script type="module" src="sync.js"></script>
 </body>
 </html>
