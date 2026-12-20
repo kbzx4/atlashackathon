@@ -953,6 +953,32 @@ html:not(.light) .tspot{box-shadow:0 0 0 9999px rgb(0 0 0 / .65),0 0 0 3px var(-
 .chev{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .brand{transition:letter-spacing .3s}
 .brand:hover{letter-spacing:-.015em}
+
+/* seasons: the page's weather follows the plan */
+#weatherfx{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
+body,body::before{transition:background-color .9s ease}
+html.light[data-season=spring]{--bg0:#eef0e0;--bg1:#e6e9d6}
+html.light[data-season=summer]{--bg0:#f6eed9;--bg1:#efe4c9}
+html.light[data-season=autumn]{--bg0:#f2e5d2;--bg1:#ead8c0}
+html.light[data-season=winter]{--bg0:#e8ecee;--bg1:#dde3e7}
+html:not(.light)[data-season=spring]{--bg0:#131611}
+html:not(.light)[data-season=summer]{--bg0:#18140d}
+html:not(.light)[data-season=autumn]{--bg0:#1a130e}
+html:not(.light)[data-season=winter]{--bg0:#11151a}
+button.season{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px 4px 6px;border-radius:999px;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font-size:13px;font-weight:500;max-width:100%;text-align:left}
+button.season:hover{box-shadow:3px 3px 0 var(--ink)}
+button.season:active{box-shadow:0 0 0 var(--ink)}
+button.season[aria-pressed=false]{opacity:.75;border-style:dashed}
+button.season .se-ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1.5px solid var(--line2);flex:none}
+button.season .se-ic svg{width:18px;height:18px;overflow:visible}
+button.season .se-t b{font-family:var(--f-display);font-weight:700;margin-right:2px}
+button.season[data-season=spring] .se-ic{background:#e7f0d8}button.season[data-season=summer] .se-ic{background:#fbe6b0}
+button.season[data-season=autumn] .se-ic{background:#f6d6b5}button.season[data-season=winter] .se-ic{background:#dde8f2}
+button.season:hover .se-ic svg{animation:sesway .8s ease-in-out}
+@keyframes sesway{30%{transform:rotate(-14deg) scale(1.12)}70%{transform:rotate(8deg)}}
+@media(max-width:640px){button.season .se-t{font-size:12px}}
+@media(prefers-reduced-motion:reduce){#weatherfx{display:none}button.season:hover .se-ic svg{animation:none}}
+@media print{#weatherfx,button.season{display:none}}
 /* fixes after the first live look */
 #cmdk input,#cmdk input:focus,#cmdk input:hover{border:0;box-shadow:none;background:transparent}
 #board{padding:20px}
@@ -992,7 +1018,7 @@ nav button,nav .btn{white-space:nowrap}
 
 <header class="hero" id="top">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <svg class="isobars" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="drift"><path d="M-40 120 C 180 60, 320 200, 520 150 S 860 40, 1240 110"/><path d="M-40 190 C 160 140, 340 270, 540 220 S 880 120, 1240 180"/><path d="M-40 260 C 150 220, 360 340, 560 290 S 900 200, 1240 250"/><path d="M820 420 m -70 0 a 70 50 0 1 0 140 0 a 70 50 0 1 0 -140 0"/><path d="M820 420 m -130 0 a 130 95 0 1 0 260 0 a 130 95 0 1 0 -260 0"/><path d="M820 420 m -195 0 a 195 140 0 1 0 390 0 a 195 140 0 1 0 -390 0"/><text x="802" y="436">L</text></g><g class="drift2"><path d="M316 525 m -60 0 a 60 42 0 1 0 120 0 a 60 42 0 1 0 -120 0"/><path d="M316 525 m -115 0 a 115 82 0 1 0 230 0 a 115 82 0 1 0 -230 0"/><text x="300" y="540">H</text><path class="front" d="M420 600 C 470 520, 520 470, 610 430 S 760 360, 800 300"/></g></svg>
+  <svg class="isobars" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="drift"><path d="M-40 120 C 180 60, 320 200, 520 150 S 860 40, 1240 110"/><path d="M-40 190 C 160 140, 340 270, 540 220 S 880 120, 1240 180"/><path d="M-40 260 C 150 220, 360 340, 560 290 S 900 200, 1240 250"/><path d="M820 420 m -70 0 a 70 50 0 1 0 140 0 a 70 50 0 1 0 -140 0"/><path d="M820 420 m -130 0 a 130 95 0 1 0 260 0 a 130 95 0 1 0 -260 0"/><path d="M820 420 m -195 0 a 195 140 0 1 0 390 0 a 195 140 0 1 0 -390 0"/><text x="802" y="436">L</text></g><g class="drift2"><path d="M935 70 m -60 0 a 60 42 0 1 0 120 0 a 60 42 0 1 0 -120 0"/><path d="M935 70 m -115 0 a 115 82 0 1 0 230 0 a 115 82 0 1 0 -230 0"/><text x="919" y="85">H</text><path class="front" d="M420 600 C 470 520, 520 470, 610 430 S 760 360, 800 300"/></g></svg>
   <div class="wrap">
     <div>
       <span class="kicker"><i></i>Workload forecast for student project teams</span>
@@ -1023,6 +1049,7 @@ nav button,nav .btn{white-space:nowrap}
       <button type="button" role="radio" data-role="crew" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><circle cx="16.5" cy="9" r="2.6" fill="currentColor" opacity=".75"/><path d="M2.5 19c.6-3.4 3-5.2 5.5-5.2s4.9 1.8 5.5 5.2zM13.4 15.2c.9-1.1 2-1.6 3.1-1.6 2.1 0 4 1.5 4.5 4.6h-6.4" fill="currentColor"/></svg>Crew</button>
     </div>
     <p class="hint" id="role-note"></p>
+    <button type="button" class="season" id="season" aria-pressed="true"></button>
     <button type="button" class="ghost small widebtn" id="wide-go" aria-pressed="false" title="Wide view (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Wide view</span></button>
   </div>
   <section class="glass rolev" id="role-manager" hidden aria-label="Manager mode"></section>
@@ -1207,16 +1234,17 @@ nav button,nav .btn{white-space:nowrap}
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;<span id="pill-sw">storms</span> ↓</button>
 
-<script src="skill_model.js?v=10"></script>
-<script src="engine.js?v=10"></script>
-<script src="templates.js?v=10"></script>
-<script src="app.js?v=10"></script>
-<script src="modes.js?v=10"></script>
-<script src="motion.js?v=10"></script>
-<script src="extras.js?v=10"></script>
+<script src="skill_model.js?v=11"></script>
+<script src="engine.js?v=11"></script>
+<script src="templates.js?v=11"></script>
+<script src="app.js?v=11"></script>
+<script src="modes.js?v=11"></script>
+<script src="motion.js?v=11"></script>
+<script src="extras.js?v=11"></script>
+<script src="seasons.js?v=11"></script>
 <script src="firebase-config.js"></script>
-<script src="sync-core.js?v=10"></script>
-<script src="sync-ui.js?v=10"></script>
-<script type="module" src="sync.js?v=10"></script>
+<script src="sync-core.js?v=11"></script>
+<script src="sync-ui.js?v=11"></script>
+<script type="module" src="sync.js?v=11"></script>
 </body>
 </html>

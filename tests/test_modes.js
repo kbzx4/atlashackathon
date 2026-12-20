@@ -3,7 +3,7 @@ const { JSDOM } = require(process.env.JSDOM || 'jsdom');
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..') + '/';
 let html = fs.readFileSync(dir + 'index.html', 'utf8');
-for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js']) html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
+for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js', 'seasons.js']) html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
 html = html.replace(/<script[^>]*src="(firebase-config|sync-core|sync-ui|sync)\.js(\?v=[^"]*)?"[^>]*><\/script>/g, '').replace(/<link[^>]+fonts[^>]+>/g, '');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 const wait = ms => new Promise(r => setTimeout(r, ms));

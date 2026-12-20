@@ -441,6 +441,7 @@
     $('plan-time').textContent = ready ? `Planned ${S.tasks.length} tasks for ${S.members.filter(m => !m.away).length} people in ${plan.ms} ms, then ran ${sc.runs + risk.runs} replays in ${plan.msRisk} ms, on this device.` : '';
     renderTimeline(); renderToday(); renderBurn(); renderDaily(); renderExperts(); renderCalView();
     if (window.CrewcastModes) window.CrewcastModes.render();
+    if (window.CrewcastSeasons) window.CrewcastSeasons.update();
   }
 
   // Work left after each day, against a straight line to the last deadline.
@@ -1341,41 +1342,6 @@
 
   // ---------- night sky ----------
   const sky = { storms: 0 };
-  (function startSky() {
-    const cv = $('sky'); if (!cv || !cv.getContext) return;
-    const ctx = cv.getContext('2d'); if (!ctx) return;
-    let w = 0, h = 0, dpr = Math.min(2, window.devicePixelRatio || 1), stars = [], clouds = [], drops = [], flash = 0, running = true;
-    function size() {
-      const r = cv.getBoundingClientRect(); w = r.width; h = r.height; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      stars = Array.from({ length: Math.round(w * h / 5000) }, () => ({ x: Math.random() * w, y: Math.random() * h * 0.8, r: Math.random() * 1.2 + 0.2, p: Math.random() * 6.28 }));
-      clouds = Array.from({ length: 6 }, (_, i) => ({ x: Math.random() * w, y: h * (0.08 + 0.12 * i), s: 80 + Math.random() * 140, v: 0.08 + Math.random() * 0.15 }));
-    }
-    function cloud(x, y, s, a) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, s);
-      g.addColorStop(0, `rgba(148,163,255,${a})`); g.addColorStop(1, 'rgba(148,163,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, s * 1.8, s * 0.6, 0, 0, 6.283); ctx.fill();
-    }
-    function frame(t) {
-      if (!running) return;
-      ctx.clearRect(0, 0, w, h);
-      for (const s of stars) { const a = 0.35 + 0.35 * Math.sin(t / 900 + s.p); ctx.fillStyle = `rgba(226,232,255,${a})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
-      for (const c of clouds) { c.x += c.v; if (c.x - c.s * 2 > w) c.x = -c.s * 2; cloud(c.x, c.y, c.s, 0.06 + Math.min(0.08, sky.storms * 0.02)); }
-      const want = Math.min(140, sky.storms * 30);
-      while (drops.length < want) drops.push({ x: Math.random() * w, y: Math.random() * -h, v: 4 + Math.random() * 4 });
-      if (drops.length > want) drops.length = want;
-      ctx.strokeStyle = 'rgba(147,197,253,.35)'; ctx.lineWidth = 1;
-      for (const d of drops) { d.y += d.v; d.x -= d.v * 0.15; if (d.y > h) { d.y = -10; d.x = Math.random() * w * 1.1; } ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 2, d.y - 10); ctx.stroke(); }
-      if (sky.storms && Math.random() < 0.004) flash = 1;
-      if (flash > 0) { ctx.fillStyle = `rgba(196,181,253,${flash * 0.12})`; ctx.fillRect(0, 0, w, h); flash -= 0.05; }
-      requestAnimationFrame(frame);
-    }
-    size();
-    window.addEventListener('resize', () => { size(); });
-    if (reduced()) { frame(0); running = false; return; }
-    if ('IntersectionObserver' in window) new IntersectionObserver(es => { for (const e of es) { const was = running; running = e.isIntersecting; if (running && !was) requestAnimationFrame(frame); } }).observe(cv);
-    requestAnimationFrame(frame);
-  })();
-
   // ---------- phone pill ----------
   $('pill').addEventListener('click', () => { if (window.CrewcastModes && window.CrewcastModes.role !== 'plan') window.CrewcastModes.setRole('plan', true); setView('forecast'); const b = $('board'); if (b.scrollIntoView) b.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); });
   if ('IntersectionObserver' in window) {

@@ -44,7 +44,7 @@
     // ---------- the mode switch ----------
     function renderRoles() {
       for (const b of document.querySelectorAll('#role-pills [data-role]')) b.setAttribute('aria-checked', String(b.dataset.role === role));
-      $('role-note').textContent = ROLE_INFO[role]; document.body.dataset.role = role;
+      $('role-note').textContent = ROLE_INFO[role]; document.body.dataset.role = role; if (window.CrewcastSeasons) window.CrewcastSeasons.update();
       $('planner-grid').hidden = role !== 'plan';
       $('role-manager').hidden = role !== 'manager';
       $('role-crew').hidden = role !== 'crew';

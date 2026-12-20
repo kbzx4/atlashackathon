@@ -3,7 +3,7 @@ const { JSDOM } = require(process.env.JSDOM || 'jsdom');
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..') + '/';
 let html = fs.readFileSync(dir + 'index.html', 'utf8');
-for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js']) html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
+for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js', 'seasons.js']) html = html.replace(new RegExp(`<script src="${f.replace(".", "\\.")}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
 html = html.replace(/<link[^>]+fonts[^>]+>/g, '');
 if (!/\[hidden\]\{display:none!important\}/.test(html)) { console.log('FAIL hidden rule missing'); process.exitCode = 1; }
 const errors = [];

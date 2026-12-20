@@ -3,7 +3,7 @@ const { JSDOM } = require(process.env.JSDOM || 'jsdom');
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..') + '/';
 let html = fs.readFileSync(dir + 'index.html', 'utf8');
-for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js']) html = html.replace(new RegExp(`<script src="${f.replace('.', '\\.')}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
+for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js', 'seasons.js']) html = html.replace(new RegExp(`<script src="${f.replace('.', '\\.')}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
 html = html.replace(/<script[^>]*src="(firebase-config|sync-core|sync-ui|sync)\.js(\?v=[^"]*)?"[^>]*><\/script>/g, '').replace(/<link[^>]+fonts[^>]+>/g, '');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -164,6 +164,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(/left/.test(tipEl.textContent) && !/At the start/.test(tipEl.textContent), 'End jumps to the last day: ' + tipEl.textContent);
   bsvg.dispatchEvent(new w.FocusEvent('blur')); await wait(10);
   ok(tipEl.hidden, 'blur hides the tip');
+
+  // seasons follow the plan
+  const SN = w.CrewcastSeasons;
+  ok(SN && ['spring', 'summer', 'autumn', 'winter'].includes(d.documentElement.dataset.season), 'page has a season: ' + d.documentElement.dataset.season);
+  ok($('season') && /Spring|Summer|Autumn|Winter/.test($('season').textContent), 'season chip says the season: ' + $('season').textContent);
+  ok(SN.seasonOf({ util: .3, maxUtil: .4, storms: 0, rain: 0, cloud: 0, cells: 20, late: 0 }) === 'spring', 'light week is spring');
+  ok(SN.seasonOf({ util: .6, maxUtil: .7, storms: 0, rain: 1, cloud: 4, cells: 20, late: 0 }) === 'summer', 'busy healthy week is summer');
+  ok(SN.seasonOf({ util: .6, maxUtil: .8, storms: 1, rain: 2, cloud: 4, cells: 20, late: 0 }) === 'autumn', 'a storm day makes autumn');
+  ok(SN.seasonOf({ util: .9, maxUtil: 1.3, storms: 4, rain: 2, cloud: 4, cells: 20, late: 1 }) === 'winter', 'overload or late work makes winter');
+  ok(SN.rainOf({ rain: 0, storms: 0, cells: 20 }) === 0 && SN.rainOf({ rain: 3, storms: 1, cells: 20 }) > 0.5, 'rain grows with tight and storm days');
+  // overload the crew: winter
+  const Is = w.CrewcastApp.internal; Is.S.tasks.forEach(t => { t.hours = (+t.hours || 1) * 4; }); Is.changed(true); await wait(700);
+  ok(d.documentElement.dataset.season === 'winter' && /Winter/.test($('season').textContent), 'overloaded crew turns the page to winter');
+  // crew mode follows one person
+  w.CrewcastModes.setRole('crew'); await wait(200); w.CrewcastModes.setMe(Is.S.members[0].id); await wait(300);
+  ok(new RegExp('for ' + Is.S.members[0].name).test($('season').textContent), 'in Crew mode the season is your own: ' + $('season').textContent);
+  w.CrewcastModes.setRole('plan'); await wait(200);
+  $('season').click(); await wait(20);
+  ok(w.localStorage.getItem('crewcast-fx') === 'off' && $('season').getAttribute('aria-pressed') === 'false', 'tapping the season turns the effects off');
+  $('season').click(); await wait(20);
+  ok(w.localStorage.getItem('crewcast-fx') === 'on', 'and back on');
 
   // empty plan shows two steps that tick off
   I.S.members.splice(0); I.S.tasks.splice(0); I.changed(true); await wait(500);

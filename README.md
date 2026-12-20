@@ -38,6 +38,7 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 - **Big crews stay quick.** With 20 or more people the planner takes each helpful move as soon as it finds it and stops at a time budget, so 40 people and 120 tasks plan in about 1.5 seconds.
 - **A look of its own.** A paper-and-ink "weather almanac" style: Fraunces headlines, Schibsted Grotesk text, mono numbers, flat print-colour weather icons and a weather-map hero. A night edition is one tap away (or press T).
 - **Small fun touches.** Buttons press down like keys, pill highlights squish as they slide, a rubber stamp says "Clear skies" when the last storm goes and "Done" when you finish a task, toasts slide up like tickets, and the work-left chart shows each day on hover or with the arrow keys. All motion turns off when the device asks for reduced motion.
+- **Seasons that follow the schedule.** The page's weather comes from the plan: a light, even week is spring with drifting petals, a busy but healthy one is summer, a crowded week is autumn with falling leaves, and an overloaded or late plan is winter with snow. Rain falls on tight days and gets heavier with storm days, with the odd lightning flash. In Crew mode it follows your own week. Tap the season chip to turn the effects off; they also stay off when the device asks for reduced motion.
 - **A friendlier start.** An empty plan shows two steps (add your crew, add your tasks) that tick off as you go, or loads a sample crew in one tap.
 - Save and open project files (JSON), print view, keyboard and screen-reader friendly, reduced-motion support, phone layout.
 
@@ -69,7 +70,7 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 ## Files
 
 - `index.html`, `app.js`: the page.
-- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme and CSV export. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
+- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme and CSV export. `seasons.js`: seasons and weather effects that follow the plan. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
 - `engine.js`: planning engine (pure functions, also runs in Node).
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
