@@ -220,7 +220,7 @@
       if (me && !s.members.some(m => m.id === me)) me = '';
       const pills = s.members.map(m => `<button type="button" role="radio" data-me="${esc(m.id)}" aria-checked="${m.id === me}" style="--mc:${colorOf(m.id)}"><i class="dot" aria-hidden="true"></i>${esc(m.name)}</button>`).join('');
       let body = '';
-      if (!me) body = `<div class="pickme"><span class="bigwave" aria-hidden="true">👋</span><p><b>Pick your name above.</b> You'll see only your own tasks and your own week, and you can ask the team for help without touching anyone else's plan.</p></div>`;
+      if (!me) body = `<div class="pickme"><span class="bigwave" aria-hidden="true">${icon('sun')}</span><p><b>Pick your name above.</b> You'll see only your own tasks and your own week, and you can ask the team for help without touching anyone else's plan.</p></div>`;
       else {
         const m = s.members.find(x => x.id === me), r = p.sim.members[me] || {}, mine = tasksOf(me), u = Math.round(Math.min(r.util || 0, 9.99) * 100);
         const td = Math.max(0, FL.daysBetween(s.start, I.today()));
