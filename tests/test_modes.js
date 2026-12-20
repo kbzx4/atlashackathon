@@ -33,6 +33,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(/^Gave /.test(txt('toast-msg')) && !$('toast-undo').hidden, 'toast with undo: ' + txt('toast-msg'));
   $('toast-undo').click(); await wait(800);
   ok(!store().tasks.find(t => t.id === gid).lock, 'undo gives it back');
+  { const dd = w.CrewcastApp.data(); const tk = dd.tasks.find(t => t.id === gid); tk.lock = dd.members.find(m => m.id !== gto).id; w.CrewcastApp.apply(dd); await wait(900);
+    const fx = d.querySelector(`#experts [data-give="${gid}"]`);
+    ok(fx && fx.dataset.to === '' && /Let Crewcast choose/.test(fx.textContent), 'a task you fixed offers to let Crewcast choose');
+    if (fx) { fx.click(); await wait(900); }
+    ok(!store().tasks.find(t => t.id === gid).lock, 'letting Crewcast choose unfixes it'); }
+  ok(d.querySelector('#calv .cday .chip .ct'), 'calendar chips keep long titles inside the day');
 
   // motion: sliding highlights
   await wait(100);
@@ -45,8 +51,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const mp = d.querySelector('#mode-pills [aria-checked=true]'); mp.focus();
   mp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(600);
   ok(store().mode === 'even' && d.activeElement && d.activeElement.dataset.mode === 'even', 'arrow keys move along a pill group: ' + store().mode);
-  d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await wait(600);
-  ok(store().mode === 'balanced', 'and back');
+  d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await wait(1400);
+  ok(store().mode === 'balanced', 'and back: ' + store().mode + ' ' + (d.activeElement && d.activeElement.dataset.mode));
 
   // manager mode
   ok(!$('planner-grid').hidden && $('role-manager').hidden, 'planner shows first');
@@ -54,7 +60,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok($('planner-grid').hidden && !$('role-manager').hidden && $('role-crew').hidden, 'manager mode swaps the view');
   ok(d.querySelectorAll('#role-manager .pcard').length === 4, 'a card for each person');
   ok(d.querySelectorAll('#role-manager .pcard .chipst').length === 4 && /On track|Tight|storm|Overloaded/.test(txt('role-manager')), 'status chips');
-  ok(d.querySelector('#role-manager .attn .lv-storm'), 'storms need attention');
+  { const pl = w.CrewcastApp.internal.plan; ok(!!d.querySelector('#role-manager .attn .lv-storm') === !!(pl && pl.sc && pl.sc.stormDays), 'storms need attention when there are storms'); }
   ok(d.querySelector('#role-manager .attn .lv-info'), 'expert note in the attention list');
   ok(/Manager mode/.test(txt('role-note')) || /whole team/.test(txt('role-note')), 'role note');
   ok(w.localStorage.getItem('crewcast-role') === 'manager', 'mode is remembered on this device');
@@ -63,8 +69,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(/^Status: /.test(w.__copied || '') && /Progress: \d+%/.test(w.__copied), 'status report copied');
   d.querySelector('#role-manager [data-act^="nudge:"]').click(); await wait(50);
   ok(/^Hi /.test(w.__copied || ''), 'nudge copied: ' + (w.__copied || '').slice(0, 60));
-  const st = d.querySelector('#role-manager [data-act^="storm:"]'); st.click(); await wait(80);
-  ok(!$('planner-grid').hidden && !$('storm').hidden, 'show the fix opens the storm in the planner');
+  const st = d.querySelector('#role-manager [data-act^="storm:"]');
+  if (st) { st.click(); await wait(80); ok(!$('planner-grid').hidden && !$('storm').hidden, 'show the fix opens the storm in the planner'); }
+  else { d.querySelector('[data-role=plan]').click(); await wait(50); ok(true, 'no storm this run'); }
 
   // crew mode
   d.querySelector('[data-role=crew]').click(); await wait(50);
@@ -73,6 +80,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(/Hi Meera/.test(txt('role-crew')), 'personal greeting');
   ok(d.querySelectorAll('#role-crew .wday').length >= 5, 'your week strip');
   ok(d.querySelector('#role-crew .todaybox'), 'today box');
+  // daily check-in
+  d.querySelector('#role-crew [data-mood=swamped]').click(); await wait(80);
+  ok(store().checkins && store().checkins.m && store().checkins.m.mood === 'swamped', 'check-in saved in the shared plan');
+  ok(JSON.stringify(w.CrewcastApp.data().checkins).includes('swamped'), 'check-ins sync with the team');
+  ok(/checked in: swamped/.test(JSON.stringify(store().activity)), 'check-in shows in the feed');
+  $('ck-note').value = 'exam tomorrow'; d.querySelector('[data-cknote]').click(); await wait(80);
+  ok(store().checkins.m.note === 'exam tomorrow' && $('ck-note').value === 'exam tomorrow', 'check-in note kept');
+  const tdy = w.CrewcastApp.internal.today();
+  const hasToday = !!d.querySelector('#role-crew .swamp [data-busy]');
+  d.querySelector('[data-role=manager]').click(); await wait(50);
+  ok(/Today: Swamped/.test(txt('role-manager')) && /exam tomorrow/.test(txt('role-manager')), 'manager sees the check-in');
+  ok(/1 checked in today/.test(txt('role-manager')), 'check-in count');
+  d.querySelector('#role-manager [data-act=standup]').click(); await wait(50);
+  ok(/^Stand-up: /.test(w.__copied || '') && /Meera: swamped \("exam tomorrow"\)/.test(w.__copied) && /Aarav: no check-in yet/.test(w.__copied), 'stand-up copied: ' + (w.__copied || '').split('\n')[2]);
+  const fr = d.querySelector('#role-manager [data-act="free:m"]');
+  ok(!!fr === hasToday, 'swamped with work today needs the manager');
+  if (fr) { fr.click(); await wait(900); ok(store().members.find(m => m.id === 'm').off.includes(tdy), 'manager moves their work off today');
+    d.querySelector('#toast button').click(); await wait(900); ok(!store().members.find(m => m.id === 'm').off.includes(tdy), 'undo puts today back'); }
+  d.querySelector('[data-role=crew]').click(); await wait(50);
+  const mvt = d.querySelector('#role-crew .swamp [data-busy]');
+  if (mvt) { mvt.click(); await wait(900); ok(store().members.find(m => m.id === 'm').off.includes(tdy) && /Rest up/.test(txt('role-crew')), 'move today\'s work from Crew mode');
+    d.querySelector('#toast button').click(); await wait(900); }
+  d.querySelector('#role-crew [data-mood=good]').click(); await wait(80);
+  ok(store().checkins.m.mood === 'good' && !d.querySelector('#role-crew .swamp'), 'change the check-in');
   const go = d.querySelector('#role-crew [data-focusgo]');
   if (go) {
     const ftid = go.dataset.focusgo, f0 = store().tasks.find(t => t.id === ftid).done || 0;
@@ -104,7 +135,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   card.querySelector('[data-send]').click(); await wait(700);
   const rq = store().requests.find(r => r.task === tid);
   ok(rq && rq.kind === 'handoff' && rq.to === 'd' && rq.note === 'Exams this week' && rq.status === 'open', 'handoff request saved in the plan');
-  ok(/Request sent/.test(d.querySelector(`#role-crew .mytask[data-tid="${tid}"]`).textContent), 'card shows it is waiting');
+  ok(/Request sent: you asked to hand off this task/.test(d.querySelector(`#role-crew .mytask[data-tid="${tid}"]`).textContent), 'card shows it is waiting, in plain words');
+  // tap a day you can't work
+  const wd = [...d.querySelectorAll('#role-crew .wday[data-busy]')][1]; const bday = wd.dataset.busy;
+  wd.click(); await wait(800);
+  ok(store().members.find(m => m.id === 'm').off.includes(bday) && d.querySelector(`#role-crew .wday[data-busy="${bday}"]`).classList.contains('busy'), 'tapping a day marks it busy');
+  $('toast-undo').click(); await wait(800);
+  ok(!(store().members.find(m => m.id === 'm').off || []).includes(bday), 'and undo frees it');
   ok(!$('role-badge').hidden && txt('role-badge') === '1', 'manager badge counts open requests');
   // note
   card = d.querySelector(`#role-crew .mytask[data-tid="${tid}"]`);

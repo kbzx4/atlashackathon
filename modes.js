@@ -18,12 +18,18 @@
       crew: 'Pick your name to see your own tasks, update progress and ask the team for help.',
     };
     const KIND = { help: 'asks for help with', handoff: 'wants to hand off', extend: 'asks for more time on' };
+    const YOU = { help: 'asked for help with', handoff: 'asked to hand off', extend: 'asked for more time on' };
     const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1000); return s < 45 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
     const av = (id, big) => `<span class="av${big ? ' big' : ''}" style="--mc:${colorOf(id)}" aria-hidden="true">${esc((nameOf(id) || '?')[0])}</span>`;
     const tasksOf = id => { const p = P(); return p ? FL.orderTasks(S().tasks).filter(t => p.sim.tasks[t.id] && p.sim.tasks[t.id].member === id) : []; };
     const left = t => Math.max(0, (Number(t.hours) || 0) - (Number(t.done) || 0));
     const daysTo = ymd => FL.daysBetween(I.today(), ymd);
+    const hmin = h => h < 1 ? Math.round(h * 60) + ' min' : fmtH(h);
     const inDays = n => n < 0 ? `${-n} ${n === -1 ? 'day' : 'days'} ago` : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+    const MOOD = { good: 'Ready to work', busy: 'A bit busy', swamped: 'Swamped' };
+    const todayCheck = id => { const c = (S().checkins || {})[id]; return c && c.date === I.today() ? c : null; };
+    const hoursOn = (id, day) => tasksOf(id).reduce((a, t) => a + (P().sim.alloc[t.id] || []).filter(x => x[0] === day).reduce((b, x) => b + x[1], 0), 0);
+    function setBusy(m, date, on) { const off = new Set(m.off || []); if (on) off.add(date); else off.delete(date); m.off = [...off].sort(); }
     function log(who, text) { const s = S(); s.activity = (s.activity || []).concat({ at: Date.now(), who, text }).slice(-40); }
     function statusOfMember(m) {
       const p = P(); if (m.away) return ['off', 'Dropped out'];
@@ -61,6 +67,12 @@
         out.push({ lv: 'req', html: `${av(r.from)}<div><b>${esc(nameOf(r.from))}</b> ${KIND[r.kind]} <b>"${esc(t.title)}"</b>${r.kind === 'extend' ? ` (${r.days} more ${r.days === 1 ? 'day' : 'days'})` : ''}${r.to ? ` and suggests ${esc(nameOf(r.to))}` : ''}.${r.note ? `<q>${esc(r.note)}</q>` : ''}<span class="when">${ago(r.at)}</span></div>`,
           acts: r.kind === 'extend' ? [[`approve:${r.id}`, `Move the deadline ${r.days} ${r.days === 1 ? 'day' : 'days'}`, ''], [`decline:${r.id}`, 'Decline', 'ghost']]
             : sug ? [[`approve:${r.id}:${sug}`, `Give it to ${nameOf(sug)}`, ''], [`decline:${r.id}`, 'Decline', 'ghost']] : [[`decline:${r.id}`, 'Decline', 'ghost']] });
+      }
+      const tdi = Math.max(0, FL.daysBetween(s.start, I.today()));
+      for (const m of s.members) {
+        const c = todayCheck(m.id); if (m.away || !c || c.mood !== 'swamped' || (m.off || []).includes(I.today())) continue;
+        const h = hoursOn(m.id, tdi); if (!h) continue;
+        out.push({ lv: 'warn', html: `${av(m.id)}<div><b>${esc(m.name)}</b> checked in as swamped today and has ${hmin(h)} planned.${c.note ? `<q>${esc(c.note)}</q>` : ''}<span class="when">${ago(c.at)}</span></div>`, acts: [[`free:${m.id}`, 'Move their work off today', '']] });
       }
       if (p.sc) for (const m of s.members) {
         if (m.away) continue;
@@ -119,6 +131,7 @@
         const strip = p.sc && !m.away ? p.sc.people[m.id].slice(Math.max(0, FL.daysBetween(s.start, I.today())), Math.max(0, FL.daysBetween(s.start, I.today())) + 7).map(c => `<i class="mini w-${c.weather}" title="${esc(I.fmtDay(c.day))}: ${esc(I.W_WORD[c.weather] || '')}">${icon(c.weather)}</i>`).join('') : '';
         return `<article class="pcard s-${cls}" style="--mc:${colorOf(m.id)};--i:${i}">
           <header>${av(m.id, true)}<div><b>${esc(m.name)}</b><span class="chipst ${cls}">${esc(word)}</span></div></header>
+          ${(() => { const c = todayCheck(m.id); return c ? `<p class="pcheck mood-${c.mood}"><i aria-hidden="true"></i>Today: <b>${esc(MOOD[c.mood])}</b>${c.note ? ` <q>${esc(c.note)}</q>` : ''}</p>` : `<p class="pcheck dim"><i aria-hidden="true"></i>No check-in today</p>`; })()}
           <div class="meter" role="img" aria-label="${esc(m.name)} is at ${u}% of their free time"><span style="width:${Math.min(100, u)}%"></span><em style="left:${Math.min(100, 85)}%"></em></div>
           <div class="pmeta"><span><b>${u}%</b> of free time</span><span>${mine.length} ${mine.length === 1 ? 'task' : 'tasks'} · ${dn} done</span></div>
           ${next ? `<p class="pnext">Next: <b>${esc(next.title)}</b>, due ${esc(fmtDate(next.due))}</p>` : `<p class="pnext dim">${m.away ? 'Not on the plan right now.' : 'Nothing left on their list.'}</p>`}
@@ -128,7 +141,7 @@
       }).join('');
       const feed = (s.activity || []).slice(-8).reverse();
       box.innerHTML = `<div class="mhead">
-          <div class="mtitle"><span class="eyebrow">Manager mode</span><h3>${esc(s.project || 'Our project')}</h3><p class="hint">${s.members.filter(m => !m.away).length} people · ${s.tasks.length} tasks · last deadline ${esc(fmtDate(lastDue))}, ${inDays(daysTo(lastDue))}</p></div>
+          <div class="mtitle"><span class="eyebrow">Manager mode</span><h3>${esc(s.project || 'Our project')}</h3><p class="hint">${s.members.filter(m => !m.away).length} people · ${s.tasks.length} tasks · last deadline ${esc(fmtDate(lastDue))}, ${inDays(daysTo(lastDue))} · ${s.members.filter(m => !m.away && todayCheck(m.id)).length} checked in today</p></div>
           <div class="mkpis">
             <div class="mk"><span class="mring" style="--v:${p.score}"><b>${p.score}</b></span><span>fairness</span></div>
             <div class="mk"><b class="${p.sc && p.sc.stormDays ? 'v-storm' : 'v-ok'}">${p.sc ? p.sc.stormDays : 0}</b><span>storm days</span></div>
@@ -144,7 +157,7 @@
             <ul class="feed">${feed.length ? feed.map(f => `<li><span class="when">${ago(f.at)}</span><span><b>${esc(f.who)}</b> ${esc(f.text)}</span></li>`).join('') : '<li class="dim">Changes made in Crew mode show up here.</li>'}</ul>
           </section></div>
         ${contribBox()}
-        <div class="actions mfoot"><button type="button" data-act="clearall"${p.sc && p.sc.stormDays ? '' : ' disabled'}>Balance the load</button><button type="button" class="ghost" data-act="report">Copy a status report</button><button type="button" class="ghost" data-act="contrib">Copy who did what</button><button type="button" class="ghost" data-act="plan">Open the planner</button></div>`;
+        <div class="actions mfoot"><button type="button" data-act="clearall"${p.sc && p.sc.stormDays ? '' : ' disabled'}>Balance the load</button><button type="button" class="ghost" data-act="report">Copy a status report</button><button type="button" class="ghost" data-act="standup">Copy today's stand-up</button><button type="button" class="ghost" data-act="contrib">Copy who did what</button><button type="button" class="ghost" data-act="plan">Open the planner</button></div>`;
     }
     // Who did what so far: logged hours by person, for the contribution note many teachers ask for.
     function contribution() {
@@ -180,6 +193,19 @@
       const att = attention(); if (att.length) { lines.push('', 'Needs attention:'); for (const a of att) lines.push('- ' + a.html.replace(/<span class="when">.*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()); }
       return lines.join('\n');
     }
+    function standupText() {
+      const s = S(), p = P(), td = Math.max(0, FL.daysBetween(s.start, I.today())), lines = [`Stand-up: ${s.project || 'our project'} (${fmtDate(I.today())})`, ''];
+      for (const m of s.members) {
+        if (m.away) continue;
+        const c = todayCheck(m.id), mine = tasksOf(m.id);
+        const today = mine.filter(t => (p.sim.alloc[t.id] || []).some(x => x[0] === td)).map(t => `${t.title} (${hmin((p.sim.alloc[t.id] || []).filter(x => x[0] === td).reduce((a, x) => a + x[1], 0))})`);
+        const busy = (m.off || []).includes(I.today());
+        lines.push(`${m.name}: ${c ? MOOD[c.mood].toLowerCase() : 'no check-in yet'}${c && c.note ? ` ("${c.note}")` : ''}. ${busy ? 'Not working on the project today.' : today.length ? 'Today: ' + today.join(', ') + '.' : 'Nothing planned today.'}`);
+      }
+      const open = (s.requests || []).filter(r => r.status === 'open');
+      if (open.length) { lines.push('', 'Open requests:'); for (const r of open) { const t = s.tasks.find(x => x.id === r.task); if (t) lines.push(`- ${nameOf(r.from)} ${KIND[r.kind]} "${t.title}"`); } }
+      return lines.join('\n');
+    }
     function nudgeText(id) {
       const p = P(), mine = tasksOf(id).filter(t => left(t) > 0);
       if (!mine.length) return `Hi ${nameOf(id)}, thanks, you're all done on our plan!`;
@@ -199,7 +225,8 @@
         const td = Math.max(0, FL.daysBetween(s.start, I.today()));
         const week = p.sc && !m.away ? p.sc.people[me].slice(td, td + 7).map(c => {
           const hrs = mine.reduce((a, t) => a + (p.sim.alloc[t.id] || []).filter(x => x[0] === c.day).reduce((b, x) => b + x[1], 0), 0);
-          return `<div class="wday w-${c.weather}"><span>${esc(I.fmtDay(c.day).split(',')[0])}</span>${icon(c.weather)}<b>${hrs ? fmtH(hrs) : 'free'}</b></div>`;
+          const date = FL.addDays(s.start, c.day), busy = (m.off || []).includes(date);
+          return `<button type="button" class="wday w-${busy ? 'off' : c.weather}${busy ? ' busy' : ''}" data-busy="${date}" aria-pressed="${busy}" title="${busy ? 'Busy: tap to free this day' : 'Tap if you can\'t work this day'}"><span>${esc(I.fmtDay(c.day).split(',')[0])}</span>${icon(busy ? 'off' : c.weather)}<b>${busy ? 'busy' : hrs ? hmin(hrs) : 'free'}</b></button>`;
         }).join('') : '';
         const nextT = mine.filter(t => left(t) > 0).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
         const [cls, word] = statusOfMember(m);
@@ -207,16 +234,34 @@
         const others = (s.requests || []).filter(q => q.status === 'open' && q.from !== me && (q.kind !== 'extend'));
         const minereq = (s.requests || []).filter(q => q.status === 'open' && q.from === me);
         const board = s.members.filter(x => !x.away).map(x => { const ts = tasksOf(x.id), h = ts.reduce((a, t) => a + (Number(t.hours) || 0), 0), dn = ts.reduce((a, t) => a + Math.min(Number(t.hours) || 0, Number(t.done) || 0), 0), pc = h ? Math.round(dn / h * 100) : 0; return `<li style="--mc:${colorOf(x.id)}">${av(x.id)}<span class="bname">${esc(x.name)}${x.id === me ? ' <span class="dim">(you)</span>' : ''}</span><span class="pbar"><i style="width:${pc}%"></i></span><b>${pc}%</b></li>`; }).join('');
-        body = `<div class="mehead" style="--mc:${colorOf(me)}">${av(me, true)}<div class="mhi"><h3>Hi ${esc(m.name)}</h3><p class="hint">${mine.length} ${mine.length === 1 ? 'task' : 'tasks'} · ${u}% of your free time · <span class="chipst ${cls}">${esc(word)}</span></p>${nextT ? `<p class="countdown"><b>${esc(nextT.title)}</b> is due ${esc(inDays(daysTo(nextT.due)))}</p>` : ''}</div><div class="week" aria-label="Your next 7 days">${week}</div></div>
+        body = `<div class="mehead" style="--mc:${colorOf(me)}">${av(me, true)}<div class="mhi"><h3>Hi ${esc(m.name)}</h3><p class="hint">${mine.length} ${mine.length === 1 ? 'task' : 'tasks'} · ${u}% of your free time · <span class="chipst ${cls}">${esc(word)}</span></p>${nextT ? `<p class="countdown"><b>${esc(nextT.title)}</b> is due ${esc(inDays(daysTo(nextT.due)))}</p>` : ''}</div><div class="weekwrap"><div class="week" aria-label="Your next 7 days">${week}</div><span class="hint">Tap a day you can't work and the plan moves around it.</span></div></div>
+          ${checkBox(m, td)}
           ${todayBox(mine, td)}
           <div class="cgrid"><section><div class="mh"><h4>Your tasks</h4><span class="hint">Changes here update the whole team's plan.</span></div><div class="mytasks">${cards}</div></section>
           <section><div class="mh"><h4>Team requests <span class="count">${others.length}</span></h4></div>
             <ul class="attn">${others.length ? others.map(q => { const t = s.tasks.find(x => x.id === q.task); return t ? `<li class="lv-req">${av(q.from)}<div><b>${esc(nameOf(q.from))}</b> ${KIND[q.kind]} <b>"${esc(t.title)}"</b>${q.to ? (q.to === me ? ' and asked <b>you</b>' : ` and asked ${esc(nameOf(q.to))}`) : ''}.${q.note ? `<q>${esc(q.note)}</q>` : ''}<span class="when">${ago(q.at)}</span></div><div class="aacts"><button type="button" class="small" data-act="take:${esc(q.id)}">I'll take it</button>${q.kind === 'help' ? `<button type="button" class="small ghost" data-act="tip:${esc(q.task)}">Leave a tip</button>` : ''}</div></li>` : ''; }).join('') : '<li class="lv-ok"><span class="av star" aria-hidden="true">✓</span><div>Nobody needs a hand right now.</div></li>'}
-            ${minereq.map(q => { const t = s.tasks.find(x => x.id === q.task); return t ? `<li class="lv-mine"><span class="av star" aria-hidden="true">⏳</span><div>You ${KIND[q.kind]} <b>"${esc(t.title)}"</b>. Waiting for the team.<span class="when">${ago(q.at)}</span></div><div class="aacts"><button type="button" class="small ghost" data-act="cancel:${esc(q.id)}">Take it back</button></div></li>` : ''; }).join('')}</ul>
+            ${minereq.map(q => { const t = s.tasks.find(x => x.id === q.task); return t ? `<li class="lv-mine"><span class="av star" aria-hidden="true">⏳</span><div>You ${YOU[q.kind]} <b>"${esc(t.title)}"</b>. Waiting for the team.<span class="when">${ago(q.at)}</span></div><div class="aacts"><button type="button" class="small ghost" data-act="cancel:${esc(q.id)}">Take it back</button></div></li>` : ''; }).join('')}</ul>
             <div class="mh" style="margin-top:18px"><h4>Team progress</h4></div><ul class="board">${board}</ul>
           </section></div>`;
       }
       box.innerHTML = `<div class="chead"><div><span class="eyebrow">Crew mode</span><h3>${me ? 'Your week' : 'Who are you?'}</h3></div><div class="seg" id="me-pills" role="radiogroup" aria-label="I am">${pills}</div></div>${body}`;
+    }
+    // A ten-second daily check-in the whole team can see.
+    function checkBox(m, td) {
+      const c = todayCheck(m.id), h = hoursOn(m.id, td), off = (m.off || []).includes(I.today());
+      const pills = Object.keys(MOOD).map(k => `<button type="button" role="radio" class="mood-${k}" data-mood="${k}" aria-checked="${!!c && c.mood === k}"><i aria-hidden="true"></i>${MOOD[k]}</button>`).join('');
+      const tip = c && c.mood === 'swamped' && h && !off ? `<p class="swamp">Swamped? Spread today's ${hmin(h)} over your other days. <button type="button" class="small" data-busy="${I.today()}">Move today's work</button></p>`
+        : off && c && c.mood === 'swamped' ? '<p class="swamp ok">Today is off your plan. Rest up.</p>' : '';
+      return `<section class="checkin"><div class="ck-row"><span class="lab">How's today looking?</span><div class="seg small" role="radiogroup" aria-label="Today's check-in">${pills}</div>
+        <div class="noteadd"><input type="text" maxlength="120" placeholder="One line for the team (optional)" aria-label="Check-in note" id="ck-note" value="${c ? esc(c.note) : ''}"><button type="button" class="ghost small" data-cknote="1">Share</button></div></div>${tip}</section>`;
+    }
+    function checkIn(mood, note) {
+      const s = S(), m = s.members.find(x => x.id === me); if (!m) return;
+      const was = todayCheck(me);
+      s.checkins = { ...(s.checkins || {}), [me]: { date: I.today(), mood: mood || (was ? was.mood : 'good'), note: note != null ? note : (was ? was.note : ''), at: Date.now() } };
+      if (!was || was.mood !== s.checkins[me].mood) log(m.name, `checked in: ${MOOD[s.checkins[me].mood].toLowerCase()}`);
+      else if (note != null && note) log(m.name, `shared "${note}"`);
+      I.changed(false); render();
     }
     // Today's sessions, and a focus timer that logs the time when you stop.
     const KF = 'crewcast-focus';
@@ -248,7 +293,7 @@
         <div class="mt-top"><div><b>${esc(t.title)}</b><span class="hint">${esc(t.skill)} · due ${esc(fmtDate(t.due))}${fin ? ` · plan finishes ${esc(fmtDate(fin))}` : ''}${r && r.late > 0 ? ' · <span class="v-bad">late</span>' : ''}</span></div>
           <div class="seg small" role="radiogroup" aria-label="Status of ${esc(t.title)}">${[['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']].map(([k, l]) => `<button type="button" role="radio" data-cst="${k}" aria-checked="${st === k}">${l}</button>`).join('')}</div></div>
         ${I.slider({ id: 'cd-' + t.id, f: 'cdone', label: 'Progress', min: 0, max: h || 1, step: 0.5, val: Math.min(h, Number(t.done) || 0), out: `${I.donePct(t)}%<small>${fmtH(Math.min(h, Number(t.done) || 0))} of ${fmtH(h)}</small>`, cls: 'green' })}
-        ${pend ? `<p class="pending">Request sent: you ${KIND[pend.kind]} this. Waiting for the team.</p>` : `<div class="mt-acts"><button type="button" class="ghost small" data-req="help">I'm stuck</button><button type="button" class="ghost small" data-req="handoff">Hand it off</button><button type="button" class="ghost small" data-req="extend">I need more time</button></div>`}
+        ${pend ? `<p class="pending">Request sent: you ${YOU[pend.kind]} this task. Waiting for the team.</p>` : `<div class="mt-acts"><button type="button" class="ghost small" data-req="help">I'm stuck</button><button type="button" class="ghost small" data-req="handoff">Hand it off</button><button type="button" class="ghost small" data-req="extend">I need more time</button></div>`}
         ${form}
         <div class="notes">${notes.slice(-4).map(n => `<p class="note"><b>${esc(n.by)}</b> ${esc(n.text)} <span class="when">${ago(n.at)}</span></p>`).join('')}
           <div class="noteadd"><input type="text" maxlength="280" placeholder="Add a note for the team" aria-label="Note on ${esc(t.title)}" data-note="${esc(t.id)}"><button type="button" class="ghost small" data-post="${esc(t.id)}">Post</button></div></div>
@@ -259,7 +304,8 @@
       const lead = { help: 'What are you stuck on?', handoff: 'Who could take it? (optional)', extend: 'How many more days?' }[kind];
       const pick = kind === 'handoff' ? `<div class="seg small" role="radiogroup" aria-label="Hand it to">${[['', 'Anyone']].concat(others.map(m => [m.id, m.name])).map(([id, l]) => `<button type="button" role="radio" data-to="${esc(id)}" aria-checked="${(openForm.to || '') === id}">${esc(l)}</button>`).join('')}</div>`
         : kind === 'extend' ? `<div class="seg small" role="radiogroup" aria-label="More days">${[1, 2, 3, 5].map(n => `<button type="button" role="radio" data-days="${n}" aria-checked="${(openForm.days || 2) === n}">+${n} ${n === 1 ? 'day' : 'days'}</button>`).join('')}</div>` : '';
-      return `<div class="reqform"><span class="lab">${esc(lead)}</span>${pick}<input type="text" maxlength="160" placeholder="${kind === 'help' ? 'For example: the sensor readings make no sense' : 'Add a short note (optional)'}" aria-label="Note for the team" id="req-note"><div class="actions"><button type="button" class="small" data-send="${esc(kind)}">Send to the team</button><button type="button" class="small ghost" data-cancelform="1">Cancel</button></div></div>`;
+      const tip = kind === 'help' ? '' : '<span class="hint">Busy on some days? Tap them in your week above, and the plan gives you less on those days.</span>';
+      return `<div class="reqform"><span class="lab">${esc(lead)}</span>${pick}${tip}<input type="text" maxlength="160" placeholder="${kind === 'help' ? 'For example: the sensor readings make no sense' : 'Add a short note (optional)'}" aria-label="Note for the team" id="req-note"><div class="actions"><button type="button" class="small" data-send="${esc(kind)}">Send to the team</button><button type="button" class="small ghost" data-cancelform="1">Cancel</button></div></div>`;
     }
 
     // ---------- actions ----------
@@ -273,6 +319,13 @@
       if (a === 'report') return I.copyText(statusReport(), btn, 'Copy a status report');
       if (a === 'contrib') return I.copyText(contribText(), btn, 'Copy who did what');
       if (a === 'nudge') return I.copyText(nudgeText(x), btn, 'Copy a nudge');
+      if (a === 'standup') return I.copyText(standupText(), btn, "Copy today's stand-up");
+      if (a === 'free') {
+        const m = s.members.find(z => z.id === x); if (!m) return;
+        const d = I.today(); setBusy(m, d, true); log('Manager', `moved ${m.name}'s work off today`);
+        I.changed(true); I.toast(`${m.name}'s work moved off today.`, () => { setBusy(m, d, false); I.changed(true); });
+        return;
+      }
       if (a === 'as') { me = x; put(KM, x); return setRole('crew'); }
       const q = (s.requests || []).find(r => r.id === x);
       if (a === 'approve' && q) {
@@ -305,6 +358,19 @@
     for (const id of ['role-manager', 'role-crew']) $(id).addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if (b) { act(b.dataset.act, b); return; }
       const mp = e.target.closest('[data-me]'); if (mp) { me = mp.dataset.me; put(KM, me); openForm = null; render(); return; }
+      const md = e.target.closest('[data-mood]'); if (md) { checkIn(md.dataset.mood, ((($('ck-note') || {}).value) || '').trim().slice(0, 120)); return; }
+      if (e.target.closest('[data-cknote]')) { const n = (($('ck-note') || {}).value || '').trim().slice(0, 120); checkIn(null, n); I.toast(n ? 'Shared with the team.' : 'Check-in saved.'); return; }
+      const bz = e.target.closest('[data-busy]');
+      if (bz) {
+        const m = S().members.find(x => x.id === me); if (!m) return;
+        const date = bz.dataset.busy, off = new Set(m.off || []), was = off.has(date);
+        if (was) off.delete(date); else off.add(date);
+        m.off = [...off].sort();
+        log(m.name, was ? `is free again on ${fmtDate(date)}` : `can't work on ${fmtDate(date)}`);
+        I.changed(true);
+        I.toast(was ? `${fmtDate(date)} is free again.` : `Marked ${fmtDate(date)} as busy. The plan moves your work around it.`, () => { if (was) m.off = [...(m.off || []), date].sort(); else m.off = (m.off || []).filter(x => x !== date); I.changed(true); });
+        return;
+      }
       const fg = e.target.closest('[data-focusgo]');
       if (fg) { focus = { task: fg.dataset.focusgo, who: me, start: Date.now(), goal: Number(fg.dataset.goal) || 1 }; put(KF, JSON.stringify(focus)); render(); return; }
       if (e.target.closest('[data-focuscancel]')) { focus = null; put(KF, ''); render(); return; }
@@ -358,7 +424,7 @@
     let dragging = false;
     $('role-crew').addEventListener('pointerdown', e => { if (e.target.matches && e.target.matches('input[type=range]')) dragging = true; });
     document.addEventListener('pointerup', () => { if (dragging) { dragging = false; if (held) { held = false; setTimeout(render, 450); } } });
-    $('role-crew').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-note]')) { const b = e.target.parentNode.querySelector('[data-post]'); if (b) b.click(); } });
+    $('role-crew').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('#ck-note')) { const b = document.querySelector('[data-cknote]'); if (b) b.click(); return; } if (e.key === 'Enter' && e.target.matches('[data-note]')) { const b = e.target.parentNode.querySelector('[data-post]'); if (b) b.click(); } });
     $('role-crew').addEventListener('input', e => {
       const el = e.target; if (!el.matches || !el.matches('input[data-f=cdone]')) return;
       const card = el.closest('.mytask'), t = S().tasks.find(x => x.id === card.dataset.tid); if (!t) return;
@@ -376,7 +442,7 @@
       if (role === 'crew' && f && f.matches && f.matches('#role-crew input[type=range]') && dragging) { held = true; renderRoles(); return; }
       renderRoles();
       if (role === 'manager') renderManager();
-      else if (role === 'crew') { const f = document.activeElement; const keep = f && f.matches && f.matches('[data-note],#req-note') ? { sel: f.matches('#req-note') ? '#req-note' : `[data-note="${f.dataset.note}"]`, v: f.value } : null; renderCrew(); if (keep) { const n = document.querySelector(keep.sel); if (n) { n.value = keep.v; n.focus(); } } }
+      else if (role === 'crew') { const f = document.activeElement; const keep = f && f.matches && f.matches('[data-note],#req-note,#ck-note') ? { sel: f.matches('#req-note') ? '#req-note' : f.matches('#ck-note') ? '#ck-note' : `[data-note="${f.dataset.note}"]`, v: f.value } : null; renderCrew(); if (keep) { const n = document.querySelector(keep.sel); if (n) { n.value = keep.v; n.focus(); } } }
     }
     window.CrewcastModes = { render, setRole, get role() { return role; }, get me() { return me; }, setMe(id) { me = id; put(KM, id); render(); } };
     render();

@@ -477,7 +477,7 @@
     if (c.weather !== 'off') why += due.length ? `, with ${due.map(t => `"${t.title}"`).join(' and ')} due.` : ', and nothing of theirs is due in that window.';
     box.innerHTML = `<h3>${esc(title)}</h3><p class="why">${esc(why)}</p><div class="fix" id="fix"><p class="muted">${c.storm >= 0.2 ? 'Looking for the best fix…' : 'No fix needed for this day.'}</p></div>`;
     box.hidden = false;
-    if (c.storm >= 0.2) setTimeout(() => findFix(m, sel.d), 30);
+    if (c.storm >= 0.2) { const sd = sel.d; setTimeout(() => { if (sel && sel.d === sd) findFix(m, sd); }, 30); }
   }
   function findFix(m, d) {
     if (!plan || !sel || sel.m !== m.id || sel.d !== d) return;
@@ -824,7 +824,9 @@
     const notes = {};
     if (d.notes && typeof d.notes === 'object') for (const k of Object.keys(d.notes).slice(0, 40)) { const arr = Array.isArray(d.notes[k]) ? d.notes[k] : []; const kept = arr.slice(-30).map(n => ({ by: str(n && n.by, 40), text: str(n && n.text, 280), at: num(n && n.at) })).filter(n => n.text); if (kept.length) notes[str(k, 40)] = kept; }
     const activity = (Array.isArray(d.activity) ? d.activity : []).slice(-40).map(a => ({ at: num(a && a.at), who: str(a && a.who, 40), text: str(a && a.text, 160) })).filter(a => a.text);
-    return { requests, notes, activity };
+    const checkins = {}, MOODS = ['good', 'busy', 'swamped'];
+    if (d.checkins && typeof d.checkins === 'object') for (const k of Object.keys(d.checkins).slice(0, 8)) { const c = d.checkins[k]; if (c && MOODS.includes(c.mood) && /^\d{4}-\d{2}-\d{2}$/.test(c.date)) checkins[str(k, 40)] = { date: c.date, mood: c.mood, note: str(c.note, 120), at: num(c.at) }; }
+    return { requests, notes, activity, checkins };
   }
   function importText(text) {
     try {
@@ -835,7 +837,7 @@
 
   // ---------- shared teams (sync.js signs in and talks to the server) ----------
   window.CrewcastApp = {
-    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, mode: modeOf(), members: S.members, tasks: S.tasks, requests: S.requests || [], notes: S.notes || {}, activity: S.activity || [] })); },
+    data() { return JSON.parse(JSON.stringify({ project: S.project || '', start: S.start, deadline: S.deadline, factor: S.factor, mode: modeOf(), members: S.members, tasks: S.tasks, requests: S.requests || [], notes: S.notes || {}, activity: S.activity || [], checkins: S.checkins || {} })); },
     apply(state, who) {
       remoteApplying = true;
       try {
@@ -997,9 +999,9 @@
     const open = S.tasks.filter(t => (Number(t.hours) || 0) - (Number(t.done) || 0) > 0 && plan.sim.tasks[t.id] && plan.sim.tasks[t.id].member).length;
     if (!open) { box.innerHTML = ''; return; }
     if (!ids.length) { box.innerHTML = `<div class="xcheck ok"><div class="xh"><span class="xicon" aria-hidden="true">★</span><div><b>Every open task went to the strongest person for its skill.</b><p class="hint">Nobody had to step in for an expert this time.</p></div></div></div>`; return; }
-    box.innerHTML = `<div class="xcheck"><div class="xh"><span class="xicon" aria-hidden="true">★</span><div><b>${open - ids.length} of ${open} open tasks went to the strongest person for the skill.</b><p class="hint">Here is why the other ${ids.length === 1 ? 'one' : ids.length} did not. You can still hand it to the expert, and Undo puts it back.</p></div></div><ul>${ids.map((id, i) => {
+    box.innerHTML = `<div class="xcheck"><div class="xh"><span class="xicon" aria-hidden="true">★</span><div><b>${open - ids.length} of ${open} open tasks went to the strongest person for the skill.</b><p class="hint">Here is why the other ${ids.length === 1 ? 'one' : ids.length} did not. ${ids.every(id => ex[id].kind === 'fixed') ? 'You picked who does it, and you can hand it back to Crewcast.' : 'You can still hand it to the expert, and Undo puts it back.'}</p></div></div><ul>${ids.map((id, i) => {
       const e = ex[id], t = S.tasks.find(x => x.id === id);
-      return `<li style="--i:${i}"><div class="xt"><b>${esc(t.title)}</b><span class="xwho"><span class="av" style="--mc:${colorOf(e.who)}">${esc((e.whoName || '?')[0])}</span>${esc(e.whoName)} <span class="dim">instead of</span> <span class="av" style="--mc:${colorOf(e.expert)}">${esc((e.expertName || '?')[0])}</span>${esc(e.expertName)}</span></div><p>${esc(e.text)}</p>${e.kind === 'fixed' ? '' : `<button type="button" class="ghost small" data-give="${esc(id)}" data-to="${esc(e.expert)}">Give it to ${esc(e.expertName)} anyway</button>`}</li>`;
+      return `<li style="--i:${i}"><div class="xt"><b>${esc(t.title)}</b><span class="xwho"><span class="av" style="--mc:${colorOf(e.who)}">${esc((e.whoName || '?')[0])}</span>${esc(e.whoName)} <span class="dim">instead of</span> <span class="av" style="--mc:${colorOf(e.expert)}">${esc((e.expertName || '?')[0])}</span>${esc(e.expertName)}</span></div><p>${esc(e.text)}</p>${e.kind === 'fixed' ? `<button type="button" class="ghost small" data-give="${esc(id)}" data-to="">Let Crewcast choose</button>` : `<button type="button" class="ghost small" data-give="${esc(id)}" data-to="${esc(e.expert)}">Give it to ${esc(e.expertName)} anyway</button>`}</li>`;
     }).join('')}</ul></div>`;
   }
   $('experts').addEventListener('click', e => {
@@ -1007,7 +1009,7 @@
     const t = S.tasks.find(x => x.id === b.dataset.give); if (!t) return;
     const prev = t.lock || '', to = b.dataset.to;
     t.lock = to; changed(true);
-    toast(`Gave "${t.title}" to ${nameOf(to)}.`, () => { t.lock = prev; changed(true); });
+    toast(to ? `Gave "${t.title}" to ${nameOf(to)}.` : `Crewcast now picks who does "${t.title}".`, () => { t.lock = prev; changed(true); });
   });
 
   // ---------- calendar view ----------
@@ -1038,8 +1040,8 @@
       const sess = byDay[d] || [], due = dues[d] || [];
       const hrs = sess.reduce((a, x) => a + x.h, 0);
       let worst = 0; if (plan.sc && inPlan) for (const m of S.members) if (!m.away && (!calWho || m.id === calWho) && plan.sc.people[m.id] && plan.sc.people[m.id][d]) worst = Math.max(worst, plan.sc.people[m.id][d].storm);
-      const chips = due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V2m0 0h8l-2 3 2 3H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>${esc(x.t.title)}</span>`)
-        .concat(sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}"><i></i>${calWho ? '' : esc(nameOf(x.m)) + ' · '}${esc(x.t.title)} <b>${fmtH(x.h)}</b></span>`));
+      const chips = due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V2m0 0h8l-2 3 2 3H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="ct">${esc(x.t.title)}</span></span>`)
+        .concat(sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}"><i></i><span class="ct">${calWho ? '' : '<em>' + esc(nameOf(x.m)) + '</em> '}${esc(x.t.title)}</span><b>${fmtH(x.h)}</b></span>`));
       const more = chips.length > 4 ? `<span class="more">+${chips.length - 3} more</span>` : '';
       cells += `<button type="button" class="cday${inPlan ? '' : ' out'}${d === todayIdx ? ' today' : ''}${dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : ''}${due.length ? ' hasdue' : ''}${worst >= 0.5 ? ' stormy' : ''}" data-cday="${d}" ${inPlan ? '' : 'tabindex="-1"'} aria-label="${esc(fmtDate(date))}: ${sess.length} work ${sess.length === 1 ? 'session' : 'sessions'}, ${fmtH(hrs)}${due.length ? ', ' + due.length + ' due' : ''}">
         <span class="ctop"><span class="cnum">${dt.getDate()}${dt.getDate() === 1 || (w === w0 && k === 0) ? ' <small>' + dt.toLocaleDateString(undefined, { month: 'short' }) + '</small>' : ''}</span>${inPlan && hrs ? `<span class="chrs">${fmtH(hrs)}</span>` : ''}${worst >= 0.5 ? '<span class="cbolt" title="Storm likely">⚡</span>' : ''}</span>
