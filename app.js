@@ -53,8 +53,8 @@
         ],
         tasks: [
           { id: 't1', title: 'Research how water sensors work', skill: 'research', hours: 6, due: D(3), after: [] },
-          { id: 't2', title: 'Code the buzzer alarm', skill: 'coding', hours: 6, due: D(7), after: ['t1'] },
-          { id: 't3', title: 'Build the tank model', skill: 'building', hours: 8, due: D(8), after: [] },
+          { id: 't2', title: 'Code the buzzer alarm', skill: 'coding', hours: 7, due: D(7), after: ['t1'] },
+          { id: 't3', title: 'Build the tank model', skill: 'building', hours: 9, due: D(8), after: [] },
           { id: 't4', title: 'Design the display board', skill: 'design', hours: 4, due: D(9), after: [] },
           { id: 't5', title: 'Write the project report', skill: 'writing', hours: 5, due: D(9), after: ['t1'] },
           { id: 't8', title: 'Write the explanation chart', skill: 'writing', hours: 3, due: D(8), after: ['t1'] },
@@ -1040,8 +1040,8 @@
       const sess = byDay[d] || [], due = dues[d] || [];
       const hrs = sess.reduce((a, x) => a + x.h, 0);
       let worst = 0; if (plan.sc && inPlan) for (const m of S.members) if (!m.away && (!calWho || m.id === calWho) && plan.sc.people[m.id] && plan.sc.people[m.id][d]) worst = Math.max(worst, plan.sc.people[m.id][d].storm);
-      const chips = due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V2m0 0h8l-2 3 2 3H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="ct">${esc(x.t.title)}</span></span>`)
-        .concat(sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}"><i></i><span class="ct">${calWho ? '' : '<em>' + esc(nameOf(x.m)) + '</em> '}${esc(x.t.title)}</span><b>${fmtH(x.h)}</b></span>`));
+      const chips = due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}" title="Due: ${esc(x.t.title)} (${esc(nameOf(x.m))})"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 15V2m0 0h8l-2 3 2 3H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="ct">${esc(x.t.title)}</span></span>`)
+        .concat(sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}" title="${esc(nameOf(x.m))}: ${esc(x.t.title)}, ${fmtH(x.h)}"><i></i><span class="ct">${esc(x.t.title)}</span><b>${fmtH(x.h)}</b></span>`));
       const more = chips.length > 4 ? `<span class="more">+${chips.length - 3} more</span>` : '';
       cells += `<button type="button" class="cday${inPlan ? '' : ' out'}${d === todayIdx ? ' today' : ''}${dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : ''}${due.length ? ' hasdue' : ''}${worst >= 0.5 ? ' stormy' : ''}" data-cday="${d}" ${inPlan ? '' : 'tabindex="-1"'} aria-label="${esc(fmtDate(date))}: ${sess.length} work ${sess.length === 1 ? 'session' : 'sessions'}, ${fmtH(hrs)}${due.length ? ', ' + due.length + ' due' : ''}">
         <span class="ctop"><span class="cnum">${dt.getDate()}${dt.getDate() === 1 || (w === w0 && k === 0) ? ' <small>' + dt.toLocaleDateString(undefined, { month: 'short' }) + '</small>' : ''}</span>${inPlan && hrs ? `<span class="chrs">${fmtH(hrs)}</span>` : ''}${worst >= 0.5 ? '<span class="cbolt" title="Storm likely">⚡</span>' : ''}</span>
@@ -1052,7 +1052,7 @@
     $('calv-title').textContent = `${fmtDate(a)} to ${fmtDate(b)}`;
     $('calv-prev').disabled = calPage === 0; $('calv-next').disabled = calPage >= pages - 1;
     const tot = Object.values(byDay).flat().length;
-    $('calv-note').textContent = `${tot} work ${tot === 1 ? 'session' : 'sessions'}${calWho ? ' for ' + nameOf(calWho) : ''}, ${Object.values(dues).flat().length} deadlines. Tap a day to open its plan.`;
+    $('calv-note').textContent = `${tot} work ${tot === 1 ? 'session' : 'sessions'}${calWho ? ' for ' + nameOf(calWho) : ''}, ${Object.values(dues).flat().length} deadlines.${calWho ? '' : ' Each colour is one person, as in the pills above.'} Tap a day to open its plan.`;
   }
   $('calv').addEventListener('click', e => {
     const c = e.target.closest('[data-cday]'); if (!c || c.classList.contains('out')) return;

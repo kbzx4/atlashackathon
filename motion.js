@@ -66,8 +66,8 @@
     if (from === undefined || from === to || reduce()) return;
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
     const t0 = performance.now(), dur = 500, suf = el.textContent.replace(/^[\d.\-]+/, '');
-    el.dataset.counting = '1';
-    const step = now => { const p = Math.min(1, (now - t0) / dur), v = from + (to - from) * (1 - Math.pow(1 - p, 3)); el.textContent = Math.round(v) + suf; if (p < 1) requestAnimationFrame(step); else { el.textContent = to + suf; delete el.dataset.counting; } };
+    el.dataset.counting = '1'; const tok = el._cnt = (el._cnt || 0) + 1;
+    const step = now => { if (el._cnt !== tok) return; const p = Math.min(1, (now - t0) / dur), v = from + (to - from) * (1 - Math.pow(1 - p, 3)); el.textContent = el._last = Math.round(v) + suf; if (p < 1) requestAnimationFrame(step); else { el.textContent = el._last = to + suf; delete el.dataset.counting; } };
     requestAnimationFrame(step);
   }
   const wx = new Map();
@@ -85,7 +85,7 @@
       if (!el) continue;
       if (el.id === 'fc') tiles(el);
       const n = el.closest && el.closest('#' + nums.join(',#'));
-      if (n && !n.dataset.counting) count(n);
+      if (n && !(n.dataset.counting && n.textContent === n._last)) count(n); // our own count-up writes are skipped, the app's new value wins
     }
   }).observe(document.body, { subtree: true, childList: true, characterData: true });
 
@@ -107,8 +107,9 @@
     n.click();
     const again = id ? document.getElementById(id) : null, t = again ? again.querySelectorAll(':scope > [role=radio]')[idx] : n;
     if (t && t.focus) t.focus();
-    if (id) want = { id, idx, until: Date.now() + 1500 };
+    if (id) want = { id, idx, until: Date.now() + 6000 };
   }, true);
 
+  document.addEventListener('pointerdown', () => { want = null; }, true);
   window.CrewcastMotion = { refresh: soon, enter };
 }

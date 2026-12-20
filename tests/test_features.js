@@ -138,10 +138,11 @@ function page(url) {
   key('1');
   // split a task
   d.querySelector('[data-tab=tasks]').click();
+  const h0 = JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks[1].hours;
   const nT = d.querySelectorAll('#tasks .task').length, firstTitle = d.querySelector('#tasks .task .sname').textContent;
   d.querySelector('#tasks [data-split="1"]').click(); await wait(500);
   ok(d.querySelectorAll('#tasks .task').length === nT + 1 && /\(part 2\)/.test(d.querySelectorAll('#tasks .task')[2].querySelector('.sname').textContent), 'split makes a part 2');
-  const st2 = JSON.parse(w.localStorage.getItem('crewcast-v1')); ok(st2.tasks[1].hours + st2.tasks[2].hours === 6, 'split keeps the hours: ' + st2.tasks[1].hours + '+' + st2.tasks[2].hours);
+  const st2 = JSON.parse(w.localStorage.getItem('crewcast-v1')); ok(st2.tasks[1].hours + st2.tasks[2].hours === h0, 'split keeps the hours: ' + st2.tasks[1].hours + '+' + st2.tasks[2].hours);
   $('toast-undo').click(); await wait(500); ok(d.querySelectorAll('#tasks .task').length === nT, 'split can be undone');
   // weekly busy days
   d.querySelector('[data-tab=team]').click();
@@ -152,13 +153,13 @@ function page(url) {
   tue.click(); await wait(500); ok(!/busy every/.test(mcard.querySelector('.ssub').textContent), 'and off again');
   // what-if deadlines
   key('1');
-  const wi = $('wi-shift'), s0 = +txt('k-storms'), due0 = JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks[0].due;
+  await wait(1200); const wi = $('wi-shift'), s0 = +txt('k-storms'), due0 = JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks[0].due;
   wi.value = '-3'; fire(wi); await wait(700);
   ok(/3 days earlier/.test(txt('wi-shift-out')) && !$('wi-actions').hidden && $('whatif').classList.contains('on'), 'what-if preview on');
   ok(+txt('k-storms') >= s0, 'earlier deadlines mean at least as many storms: ' + s0 + ' -> ' + txt('k-storms'));
   ok(JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks[0].due === due0, 'preview does not change saved dates');
-  $('wi-reset').click(); await wait(500);
-  ok(+txt('k-storms') === s0 && $('wi-actions').hidden, 'reset returns to real dates');
+  $('wi-reset').click(); await wait(1200);
+  ok(+txt('k-storms') === s0 && $('wi-actions').hidden, 'reset returns to real dates: ' + s0 + ' ' + txt('k-storms'));
   wi.value = '2'; fire(wi); await wait(500); $('wi-apply').click(); await wait(700);
   const due1 = JSON.parse(w.localStorage.getItem('crewcast-v1')).tasks[0].due;
   ok(due1 > due0 && txt('wi-shift-out') === 'No change', 'apply moves the real dates: ' + due0 + ' -> ' + due1);

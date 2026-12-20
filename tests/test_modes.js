@@ -50,8 +50,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok($('view-timeline').classList.contains('enter'), 'views slide in');
   const mp = d.querySelector('#mode-pills [aria-checked=true]'); mp.focus();
   mp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(600);
-  ok(store().mode === 'even' && d.activeElement && d.activeElement.dataset.mode === 'even', 'arrow keys move along a pill group: ' + store().mode);
-  d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await wait(1400);
+  for (let i = 0; i < 20 && !(d.activeElement && d.activeElement.dataset.mode); i++) await wait(100); // focus comes back after a re-render
+  ok(store().mode === 'even' && d.activeElement && d.activeElement.dataset.mode === 'even', 'arrow keys move along a pill group: ' + store().mode + ' ' + (d.activeElement && (d.activeElement.id || d.activeElement.tagName + '.' + d.activeElement.className + JSON.stringify(d.activeElement.dataset))));
+  (d.activeElement.dataset.mode ? d.activeElement : d.querySelector('#mode-pills [aria-checked=true]')).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await wait(1400);
   ok(store().mode === 'balanced', 'and back: ' + store().mode + ' ' + (d.activeElement && d.activeElement.dataset.mode));
 
   // manager mode
@@ -156,7 +157,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(store().tasks.find(t => t.id === tid).lock !== 'd' && store().requests.find(r => r.id === rq.id).status === 'open', 'undo puts the request back');
   // manager approves an extension
   d.querySelector('#me-pills [data-me=m]').click(); await wait(50);
-  const other = d.querySelectorAll('#role-crew .mytask')[1] || d.querySelectorAll('#role-crew .mytask')[0];
+  const other = [...d.querySelectorAll('#role-crew .mytask')].find(c => c.querySelector('[data-req=extend]')) || d.querySelectorAll('#role-crew .mytask')[0];
   const oid = other.dataset.tid, due0 = store().tasks.find(t => t.id === oid).due;
   other.querySelector('[data-req=extend]') ? other.querySelector('[data-req=extend]').click() : null; await wait(20);
   let oc = d.querySelector(`#role-crew .mytask[data-tid="${oid}"]`);
