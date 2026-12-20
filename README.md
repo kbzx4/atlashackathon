@@ -2,7 +2,7 @@
 
 **See the storm before it hits your team.**
 
-Crewcast is a planner and workload forecast for school project teams. You enter who is in the crew, what each person is good at and how much free time they have. It splits the tasks fairly, lays them onto real days, and then forecasts every teammate's week like the weather: clear, busy, tight or storm. Storms are overload days, found days ahead, each with a one-tap fix.
+Crewcast is an AI workload manager for school project teams. You enter who is in the crew, what each person is good at and how much free time they have. It splits the tasks fairly, lays them onto real days, and then forecasts every teammate's week like the weather: clear, busy, tight or storm. Storms are overload days, found days ahead, each with a one-tap fix. Ask Crewcast is the AI workload manager you can talk to: common questions ("Who is overloaded this week?", "Who is best at design?", "What if Aarav is out Tuesday?") get instant answers from the engine, and anything else goes to an on-device language model (Qwen2.5 0.5B Instruct, run in the browser with Transformers.js on WebGPU or the CPU) grounded in a live snapshot of the plan. It makes changes when asked, with Undo, and the team's data never leaves the device.
 
 Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 
@@ -70,8 +70,9 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 ## Files
 
 - `index.html`, `app.js`: the page.
-- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme and CSV export. `seasons.js`: seasons and weather effects that follow the plan. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
+- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme (follows the device until you pick one) and CSV export. `seasons.js`: seasons and weather effects that follow the plan. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
 - `engine.js`: planning engine (pure functions, also runs in Node).
+- `chat.js`: Ask Crewcast: instant engine answers, the plan snapshot, and actions with Undo. `ai.js`: loads the on-device language model on demand and answers from the snapshot.
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
 - `sync-core.js`, `sync-ui.js`, `sync.js`, `firebase-config.js`: optional Google sign-in and live team sync (Firebase Auth and Firestore, loaded only when a config is present).
@@ -91,6 +92,8 @@ node tests/test_features.js
 node tests/test_modes.js
 node tests/test_extras.js
 node tests/test_sync_ui.js
+node tests/test_chat.js
+node tests/test_theme.js
 # Needs Java and the Firebase emulator:
 npm install firebase firebase-tools@14
 npx firebase emulators:exec --only firestore,auth --project demo-crewcast "node tests/sync_emulator.mjs"

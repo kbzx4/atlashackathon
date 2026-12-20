@@ -6,7 +6,12 @@ let html = fs.readFileSync(dir + 'index.html', 'utf8');
 for (const f of ['skill_model.js', 'engine.js', 'templates.js', 'app.js', 'modes.js', 'motion.js', 'extras.js', 'seasons.js', 'chat.js']) html = html.replace(new RegExp(`<script src="${f.replace('.', '\\.')}(\\?v=[^"]*)?"></script>`), () => '<script>' + fs.readFileSync(dir + f, 'utf8') + '</script>');
 html = html.replace(/<link[^>]+fonts[^>]+>/g, '');
 const errors = [];
-const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.org/', beforeParse(w) { w.addEventListener('error', e => errors.push(e.message)); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null; w.alert = () => errors.push('alert'); } });
+const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.org/', beforeParse(w) { w.addEventListener('error', e => errors.push(e.message)); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null; w.alert = () => errors.push('alert');
+  // a stand-in for the on-device model, so the chat's AI path can be tested without the download
+  const ls = new Set(), AI = { state: 'off', progress: 0, device: '', asked: [], on(f) { ls.add(f); f(AI); }, remembered: () => false,
+    load() { AI.state = 'ready'; AI.device = 'CPU'; ls.forEach(f => f(AI)); return Promise.resolve(true); },
+    ask(q, facts, onTok) { AI.asked.push({ q, facts }); const t = 'Meera looks busiest near the deadline. You could try: give "Graph the test readings" to Kabir.'; onTok && onTok(t.slice(0, 10)); return Promise.resolve(t); } };
+  w.CrewcastAI = AI; } });
 const w = dom.window, d = w.document, $ = id => d.getElementById(id);
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -50,7 +55,8 @@ async function ask(text, settle) {
   r = await ask('who has the most room?');
   ok(/has the most room/.test(r) && S.members.every(m => m.away || r.includes(m.name)), 'room lists everyone ' + r);
   r = await ask('purple banana sandwich');
-  ok(/didn't catch/.test(r), 'unknown asks again ' + r);
+  ok(/on-device AI model/.test(r), 'a free question without the model offers to turn it on ' + r);
+  ok([...d.querySelectorAll('#ask-chips .chip')].some(b => b.textContent === 'Turn on AI'), 'turn-on chip offered');
   r = await ask('<img src=x onerror=alert(1)>');
   ok(!d.querySelector('#ask-log img') && !errors.includes('alert'), 'messages are text');
   // why
@@ -81,10 +87,27 @@ async function ask(text, settle) {
   r = await ask('undo', 900);
   ok(!(I.S.members[0].off || []).includes(date), 'undo clears the day off');
   r = await ask('yes');
-  ok(/nothing waiting|didn't catch/i.test(r), 'a stray yes does nothing ' + r);
+  ok(/nothing waiting|on-device AI/i.test(r) && !(I.S.members[0].off || []).includes(date), 'a stray yes changes nothing ' + r);
   // clear storms
   const sd = I.plan.sc.stormDays;
   if (sd > 0) { r = await ask('clear the storms'); for (let i = 0; i < 100 && $('clear-all') && $('clear-all').disabled; i++) await wait(200); await wait(800); ok(I.plan.sc.stormDays <= sd, 'clear storms does not add storms'); }
+  // wider built-in answers
+  r = await ask('Who is best at design?'); ok(/design/.test(r) && I.S.members.every(m => r.includes(m.name)), 'expertise answer lists the crew ' + r);
+  r = await ask('Who is free on ' + fr + '?'); ok(/h planned of|h beyond the planned work/.test(r), 'free-day answer ' + r);
+  r = await ask(`compare ${I.S.members[0].name} and ${I.S.members[1].name}`); ok(r.includes(I.S.members[0].name) && r.includes(I.S.members[1].name) && /of free time/.test(r), 'compare answer ' + r);
+  r = await ask('Is the deadline realistic?'); ok(/replays/.test(r) && /(realistic|tight|Not as it stands)/.test(r), 'deadline answer ' + r);
+  const f = C.facts(ctx(), 'how is Meera'); ok(I.S.members.every(m => f.includes(m.name)) && I.S.tasks.every(t => f.includes(t.title)) && f.includes(`Fairness ${I.plan.score}/100`), 'facts snapshot covers every person, task and the score');
+  ok(C.commandsIn('try: give "' + I.S.tasks[0].title + '" to ' + I.S.members[1].name.split(' ')[0] + ', or clear the storms', I.S).length === 2, 'commands found in an AI answer');
+  ok(C.commandsIn('give "Not a real task" to Nobody', I.S).length === 0, 'made-up commands are dropped');
+  // the on-device model path
+  ok(!$('ask-ai').hidden && /Turn on/.test($('ask-ai-go').textContent), 'AI row offers to turn the model on');
+  $('ask-ai-go').click(); await wait(50);
+  ok($('ask-ai').dataset.state === 'ready' && /ready/.test($('ask-ai-txt').textContent), 'AI row shows ready');
+  r = await ask('Which teammate should lead the practice sessions next week?');
+  ok(w.CrewcastAI.asked.length === 1 && /Fairness \d+\/100/.test(w.CrewcastAI.asked[0].facts), 'free question goes to the model with the plan facts');
+  const lastAi = [...d.querySelectorAll('#ask-log li.ai')].pop();
+  ok(!!lastAi && /On-device AI/.test(lastAi.textContent) && /busiest/.test(lastAi.textContent), 'AI answer shown with its tag');
+  r = await ask('who is overloaded?'); ok(w.CrewcastAI.asked.length === 1, 'built-in questions still answer instantly from the engine');
   // close
   $('ask').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
   ok($('ask').hidden, 'Escape closes');

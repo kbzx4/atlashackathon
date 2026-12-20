@@ -26,16 +26,20 @@
 
     // ---------- light or dark ----------
     const KT = 'crewcast-theme';
-    function setTheme(light, quiet) {
+    // Until someone picks a theme, follow the device's light or dark setting, live.
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const sysLight = () => !(mq && mq.matches);
+    function setTheme(light, quiet, follow) {
       const h = document.documentElement;
       if (!quiet) { h.classList.add('theming'); setTimeout(() => h.classList.remove('theming'), 500); }
-      h.classList.toggle('light', light); put(KT, light ? 'light' : 'dark');
+      h.classList.toggle('light', light); if (!follow) put(KT, light ? 'light' : 'dark');
       const b = $('theme-go'); if (b) { b.setAttribute('aria-pressed', String(light)); b.setAttribute('aria-label', light ? 'Dark theme' : 'Light theme'); }
       const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', light ? '#f3eee2' : '#16140f');
       if (window.CrewcastMotion) window.CrewcastMotion.refresh();
     }
     $('theme-go').addEventListener('click', () => setTheme(!document.documentElement.classList.contains('light')));
-    setTheme(get(KT) !== 'dark', true);
+    { const saved = get(KT); setTheme(saved ? saved !== 'dark' : sysLight(), true, !saved); }
+    if (mq) { const onSys = () => { if (!get(KT)) setTheme(sysLight(), false, true); }; if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys); }
 
     // ---------- spreadsheet export ----------
     function csvText() {

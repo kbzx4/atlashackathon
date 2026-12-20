@@ -414,7 +414,7 @@
     return { runs, project: allOk / runs, tasks, p50: p(0.5), p90: p(0.9) };
   }
 
-  // ---- Plain-text task list -> tasks (works offline, no AI service) ----
+  // ---- Plain-text task list -> tasks (runs on the device, works offline) ----
   const LEX = {
     research: ['research', 'find', 'read', 'source', 'survey', 'interview', 'study', 'collect', 'investigate', 'explore', 'literature', 'look up'],
     writing: ['write', 'report', 'essay', 'script', 'draft', 'edit', 'proofread', 'article', 'summary', 'caption', 'notes', 'conclusion', 'introduction'],
