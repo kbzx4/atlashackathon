@@ -6,7 +6,7 @@ Crewcast is a planner and workload forecast for school project teams. You enter 
 
 Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 
-**Live site:** https://kbzx4.github.io/atlashackathon/ (also viewable at https://htmlpreview.github.io/?https://github.com/kbzx4/atlashackathon/blob/main/index.html)
+**Live site:** https://kbzx4.github.io/crewcast/ (also viewable at https://htmlpreview.github.io/?https://github.com/kbzx4/crewcast/blob/main/index.html)
 
 ## What it does
 
