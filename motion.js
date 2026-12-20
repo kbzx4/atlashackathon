@@ -21,7 +21,9 @@
     }
     if (!a) { th.style.opacity = '0'; return; }
     const box = { width: a.offsetWidth + 'px', height: a.offsetHeight + 'px', transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)`, opacity: '1' };
+    const moved = th.style.opacity === '1' && th.style.transform && th.style.transform !== box.transform;
     if (th.style.transform !== box.transform || th.style.width !== box.width || th.style.height !== box.height || th.style.opacity !== '1') Object.assign(th.style, box);
+    if (moved) { th.classList.remove('squish'); void th.offsetWidth; th.classList.add('squish'); }
     if (k) last.set(k, { width: box.width, height: box.height, transform: box.transform });
     const tone = a.style.getPropertyValue('--mc'); if (tone) th.style.setProperty('--tc', tone); else th.style.removeProperty('--tc');
   }

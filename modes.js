@@ -44,7 +44,7 @@
     // ---------- the mode switch ----------
     function renderRoles() {
       for (const b of document.querySelectorAll('#role-pills [data-role]')) b.setAttribute('aria-checked', String(b.dataset.role === role));
-      $('role-note').textContent = ROLE_INFO[role];
+      $('role-note').textContent = ROLE_INFO[role]; document.body.dataset.role = role;
       $('planner-grid').hidden = role !== 'plan';
       $('role-manager').hidden = role !== 'manager';
       $('role-crew').hidden = role !== 'crew';
@@ -74,6 +74,7 @@
         const h = hoursOn(m.id, tdi); if (!h) continue;
         out.push({ lv: 'warn', html: `${av(m.id)}<div><b>${esc(m.name)}</b> checked in as swamped today and has ${hmin(h)} planned.${c.note ? `<q>${esc(c.note)}</q>` : ''}<span class="when">${ago(c.at)}</span></div>`, acts: [[`free:${m.id}`, 'Move their work off today', '']] });
       }
+      for (const r of (I.restStreaks ? I.restStreaks() : [])) out.push({ lv: 'warn', html: `${av(r.id)}<div><b>${esc(r.name)}</b> works ${r.len} days in a row, ${esc(I.fmtDay(r.from))} to ${esc(I.fmtDay(r.to))}, with no day off.</div>`, acts: [[`rest:${r.id}`, 'Give them a rest day', '']] });
       if (p.sc) for (const m of s.members) {
         if (m.away) continue;
         const days = p.sc.people[m.id].filter(c => c.weather === 'storm');
@@ -322,6 +323,7 @@
       if (a === 'contrib') return I.copyText(contribText(), btn, 'Copy who did what');
       if (a === 'nudge') return I.copyText(nudgeText(x), btn, 'Copy a nudge');
       if (a === 'standup') return I.copyText(standupText(), btn, "Copy today's stand-up");
+      if (a === 'rest') { I.giveRest(x); return; }
       if (a === 'free') {
         const m = s.members.find(z => z.id === x); if (!m) return;
         const d = I.today(); setBusy(m, d, true); log('Manager', `moved ${m.name}'s work off today`);
@@ -395,10 +397,10 @@
       const s = S(), t = s.tasks.find(x => x.id === card.dataset.tid); if (!t) return;
       const cs = e.target.closest('[data-cst]');
       if (cs) {
-        const h = Number(t.hours) || 0, k = cs.dataset.cst, was = I.statusOf(t);
+        const h = Number(t.hours) || 0, k = cs.dataset.cst, was = I.statusOf(t), cr = card.getBoundingClientRect();
         if (k === 'todo') t.done = 0; else if (k === 'done') t.done = h; else if (was !== 'doing') t.done = h > 1 ? Math.round(h) / 2 : h / 2;
         if (k !== was) log(nameOf(me), k === 'done' ? `finished "${t.title}"` : k === 'doing' ? `started "${t.title}"` : `reset "${t.title}"`);
-        I.changed(false); if (k === 'done' && was !== 'done') I.burst();
+        I.changed(false); if (k === 'done' && was !== 'done') { I.burst(); if (I.stamp) I.stamp('Done', { getBoundingClientRect: () => cr }); }
         return;
       }
       const rq = e.target.closest('[data-req]'); if (rq) { openForm = { task: t.id, kind: rq.dataset.req, to: '', days: 2 }; render(); const n = $('req-note'); if (n) n.focus(); return; }

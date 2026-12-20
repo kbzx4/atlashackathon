@@ -5,7 +5,7 @@
   const SKILLS = FL.SKILLS;
   const LEVELS = ['None', 'Learning', 'Good', 'Strong'];
   const LEVEL_WORD = ['none', 'learning', 'good', 'strong'];
-  const COLORS = ['#22d3ee', '#a78bfa', '#fbbf24', '#34d399', '#fb7185', '#60a5fa', '#f472b6', '#a3e635'];
+  const COLORS = ['#3b7dd8', '#e9a31c', '#2f9a6a', '#9a63d1', '#1ea2b4', '#e0559a', '#8aa12a', '#b8743a'];
   const KEY = 'crewcast-v1';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -131,13 +131,14 @@
   // ---------- weather icons ----------
   const W_WORD = { sun: 'Clear', cloud: 'Busy', rain: 'Tight', storm: 'Storm', off: 'Off' };
   function icon(w) {
-    const cloud = (fill, y = 0) => `<g class="cloudf"><path d="M14 ${34 + y}a8 8 0 0 1 1.2-15.9A11 11 0 0 1 36 21.5 6.5 6.5 0 0 1 35.5 ${34 + y}z" fill="${fill}"/></g>`;
-    if (w === 'sun') return `<svg viewBox="0 0 48 48" aria-hidden="true"><g class="sunr">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="22.6" y="4" width="2.8" height="7" rx="1.4" fill="#fbbf24" transform="rotate(${a} 24 24)"/>`).join('')}</g><circle cx="24" cy="24" r="9" fill="url(#g-sun)"/></svg>`;
-    if (w === 'cloud') return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="17" r="7" fill="url(#g-sun)" opacity=".9"/>${cloud('url(#g-cloud)', 2)}</svg>`;
-    if (w === 'rain') return `<svg viewBox="0 0 48 48" aria-hidden="true">${cloud('url(#g-rain)', -4)}<g>${[16, 24, 32].map(x => `<rect class="drop" x="${x}" y="33" width="2.4" height="6" rx="1.2" fill="#60a5fa"/>`).join('')}</g></svg>`;
-    if (w === 'storm') return `<svg viewBox="0 0 48 48" aria-hidden="true">${cloud('url(#g-dark)', -4)}<path class="bolt" d="M25 27l-5 9h5l-2 8 8-11h-5l3-6z" fill="#facc15"/></svg>`;
-    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 12a12 12 0 1 0 6 20 10 10 0 0 1-6-20z" fill="#94a3b8" opacity=".7"/></svg>`;
+    const cloud = (cls, y = 0) => `<g class="cloudf"><path class="wi-cloud${cls}" d="M14 ${34 + y}a8 8 0 0 1 1.2-15.9A11 11 0 0 1 36 21.5 6.5 6.5 0 0 1 35.5 ${34 + y}z"/></g>`;
+    if (w === 'sun') return `<svg viewBox="0 0 48 48" aria-hidden="true"><g class="sunr">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect class="wi-ray" x="22.6" y="3.5" width="2.8" height="7" rx="1.4" transform="rotate(${a} 24 24)"/>`).join('')}</g><circle class="wi-core" cx="24" cy="24" r="9"/></svg>`;
+    if (w === 'cloud') return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wi-core" cx="31" cy="17" r="7"/>${cloud('', 2)}</svg>`;
+    if (w === 'rain') return `<svg viewBox="0 0 48 48" aria-hidden="true">${cloud(' r', -4)}<g>${[16, 24, 32].map(x => `<rect class="drop wi-drop" x="${x}" y="33" width="2.6" height="6.5" rx="1.3"/>`).join('')}</g></svg>`;
+    if (w === 'storm') return `<svg viewBox="0 0 48 48" aria-hidden="true">${cloud(' d', -4)}<path class="bolt wi-bolt" d="M25 27l-5 9h5l-2 8 8-11h-5l3-6z"/></svg>`;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="wi-moon" d="M30 12a12 12 0 1 0 6 20 10 10 0 0 1-6-20z"/></svg>`;
   }
+
 
   // ---------- editors ----------
   function memberSummary(m) {
@@ -269,6 +270,46 @@
   // ---------- plan ----------
   let shiftDays = 0;
   const shifted = due => { if (!shiftDays) return due; const x = FL.addDays(due, shiftDays); return x < S.start ? S.start : x; };
+  // Long runs of work with no day off, from the planned sessions.
+  const REST_AFTER = 8; // more than a full week straight
+  function workDays(sim, id) {
+    const on = new Set();
+    for (const t of S.tasks) { const r = sim.tasks[t.id]; if (r && r.member === id) for (const [d, h] of sim.alloc[t.id] || []) if (h > 0.05) on.add(d); }
+    return on;
+  }
+  function restStreaks() {
+    if (!plan) return [];
+    const out = [];
+    for (const m of S.members) {
+      if (m.away) continue;
+      const on = workDays(plan.sim, m.id), days = [...on].sort((a, b) => a - b);
+      let best = null, st = null, prev = null;
+      for (const d of days) { if (prev === null || d !== prev + 1) st = d; prev = d; if (!best || d - st + 1 > best.len) best = { from: st, to: d, len: d - st + 1 }; }
+      if (best && best.len >= REST_AFTER) out.push({ id: m.id, name: m.name, ...best });
+    }
+    return out;
+  }
+  // Try each day inside the run as a day off; keep the one that adds no late task and leaves the fewest storms.
+  function giveRest(id) {
+    const m = S.members.find(x => x.id === id), run = restStreaks().find(r => r.id === id); if (!m || !run) return;
+    const base = plan.sim, baseLate = S.tasks.filter(t => base.tasks[t.id] && base.tasks[t.id].late > 0).length;
+    let best = null;
+    for (let d = run.from + 1; d < run.to; d++) {
+      const date = FL.addDays(S.start, d); if ((m.off || []).includes(date)) continue;
+      const was = m.off || []; m.off = [...was, date];
+      const st = engineState(), opt = FL.optimize(st, { budgetMs: 250 }), sim = FL.simulate(st, opt.assign);
+      m.off = was;
+      const late = S.tasks.filter(t => sim.tasks[t.id] && sim.tasks[t.id].late > 0).length;
+      if (late > baseLate) continue;
+      const storms = FL.stormcast(st, opt.assign, 80, 13).stormDays, mid = Math.abs(d - (run.from + run.to) / 2);
+      if (!best || storms < best.storms || (storms === best.storms && mid < best.mid)) best = { d, date, mid, storms };
+    }
+    if (!best) { toast(`No rest day fits for ${m.name} without making a task late. Try giving them fewer tasks, or moving a deadline.`); return; }
+    const was = m.off || []; m.off = [...was, best.date].sort();
+    const before = plan.sc ? plan.sc.stormDays : 0;
+    changed(true);
+    toast(`${m.name} now has ${fmtDate(best.date)} off, and their work moved around it.${best.storms > before ? ' Their other days get a little fuller.' : ''}`, () => { m.off = was; changed(true); });
+  }
   function engineState() {
     return { ...S, tasks: S.tasks.map(t => ({ ...t, due: shifted(t.due), hours: Number(t.hours) || 0, done: Number(t.done) || 0, after: (t.after || []).filter(Boolean) })), members: S.members.map(m => ({ ...m, weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0 })) };
   }
@@ -283,10 +324,12 @@
     const ms = Math.round(performance.now() - t0);
     const t1 = performance.now();
     const ready = S.tasks.length && S.members.some(m => !m.away);
-    const risk = ready ? FL.forecast(st, opt.assign, 300, 11) : null;
-    const sc = ready ? FL.stormcast(st, opt.assign, 300, 13) : null;
+    // fewer replays for a big crew, so the page stays quick
+    const size = S.tasks.length * S.members.filter(m => !m.away).length, runs = size > 900 ? 120 : size > 300 ? 200 : 300;
+    const risk = ready ? FL.forecast(st, opt.assign, runs, 11) : null;
+    const sc = ready ? FL.stormcast(st, opt.assign, runs, 13) : null;
     const base = FL.skillOnly(st);
-    const baseSc = ready ? FL.stormcast(st, base, 150, 13) : null;
+    const baseSc = ready ? FL.stormcast(st, base, Math.round(runs / 2), 13) : null;
     const msRisk = Math.round(performance.now() - t1);
     prevPlan = plan;
     plan = { st, assign: opt.assign, sim, risk, sc, flags: FL.flags(st, opt.assign, sim), why: FL.explain(st, opt.assign, sim), experts: FL.expertCheck(st, opt.assign, sim), score: FL.fairnessScore(st, sim), base: { ...FL.evalPlan(st, base), storms: baseSc ? baseSc.stormDays : 0 }, ms, msRisk };
@@ -294,14 +337,14 @@
     if (sel && (!sc || !sc.people[sel.m] || !sc.people[sel.m][sel.d])) sel = null;
     renderPlan();
     updateTaskSummaries();
-    if (prevPlan && userChange && quietOnce) { quietOnce = false; const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0; if (ps > 0 && ns === 0) burst(); }
+    if (prevPlan && userChange && quietOnce) { quietOnce = false; const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0; if (ps > 0 && ns === 0) { burst(); stamp('Clear skies'); } }
     else if (prevPlan && userChange) {
       const bits = [];
       if (prevPlan.score !== plan.score) bits.push(`fairness ${prevPlan.score} → ${plan.score}`);
       const ps = prevPlan.sc ? prevPlan.sc.stormDays : 0, ns = plan.sc ? plan.sc.stormDays : 0;
       if (ps !== ns) bits.push(`storm days ${ps} → ${ns}`);
       if (plan.moved.length) bits.push(`${plan.moved.length} ${plan.moved.length === 1 ? 'task' : 'tasks'} moved`);
-      if (ps > 0 && ns === 0) burst();
+      if (ps > 0 && ns === 0) { burst(); stamp('Clear skies'); }
       if (bits.length) { const msg = 'Re-planned: ' + bits.join(', ') + '.'; if (undoFn && !$('toast').hidden) toast($('toast-msg').textContent.split(' Re-planned:')[0] + ' ' + msg, undoFn); else toast(msg); }
     }
     userChange = false;
@@ -343,10 +386,12 @@
     const { st, sim, flags, risk, sc } = plan;
     const ready = !!sc;
     $('plan-empty').hidden = ready;
+    if (!ready && !$('pe-sky').firstChild) $('pe-sky').innerHTML = ['sun', 'cloud', 'rain', 'storm'].map(icon).join('');
+    $('pe-crew').classList.toggle('done', S.members.some(m => !m.away)); $('pe-tasks').classList.toggle('done', S.tasks.length > 0);
     const late = S.tasks.filter(t => sim.tasks[t.id] && sim.tasks[t.id].late > 0).length;
     animateScore(prevPlan ? prevPlan.score : NaN, plan.score);
     $('pill-score').textContent = plan.score;
-    $('pill-storms').textContent = sc ? sc.stormDays : 0;
+    $('pill-storms').textContent = sc ? sc.stormDays : 0; $('pill-sw').textContent = sc && sc.stormDays === 1 ? 'storm' : 'storms';
     $('k-storms').textContent = sc ? sc.stormDays : 0;
     $('k-odds').textContent = risk ? Math.round(risk.project * 100) + '%' : '–';
     $('k-late').textContent = late;
@@ -366,20 +411,23 @@
       if (days.length) fl.push({ level: 'storm', text: `Storm for ${m.name} on ${days.slice(0, 3).map(x => `${fmtDay(x.day)} (${Math.round(x.storm * 100)}%)`).join(', ')}${days.length > 3 ? ' and more' : ''}. Tap the storm in the forecast for a fix.` });
     }
     fl.push(...flags);
+    if (ready) for (const r of restStreaks()) fl.push({ level: 'warn', text: `${r.name} works ${r.len} days in a row, ${fmtDay(r.from)} to ${fmtDay(r.to)}, with no day off. A rest day keeps people going.`, act: `<button type="button" class="ghost small" data-rest="${esc(r.id)}">Give ${esc(r.name)} a rest day</button>` });
     const nx = plan.experts ? Object.keys(plan.experts).length : 0;
     if (nx) fl.push({ level: 'info', text: `${nx === 1 ? 'One task is' : nx + ' tasks are'} not with the strongest person for the skill. "Who does what" says why, and lets you change it.` });
     if (risk) {
       const risky = S.tasks.filter(t => { const p = risk.tasks[t.id], r = sim.tasks[t.id]; return p < 0.6 && r && r.late === 0 && Number.isFinite(r.finish); }).sort((a, b) => risk.tasks[a.id] - risk.tasks[b.id]);
       if (risky.length) fl.push({ level: 'warn', text: `${risky.length === 1 ? 'One task fits' : risky.length + ' tasks fit'} on paper but often ${risky.length === 1 ? 'runs' : 'run'} late: ${risky.map(t => `"${t.title}" (${Math.round(risk.tasks[t.id] * 100)}% on time)`).join(', ')}. Start ${risky.length === 1 ? 'it' : 'these'} first.` });
     }
-    $('flags').innerHTML = fl.length ? fl.map(f => `<li class="${f.level}">${esc(f.text)}</li>`).join('') : (ready ? '<li>Clear skies: nobody is overloaded and every task finishes on time, even with the safety buffer.</li>' : '');
+    $('flags').innerHTML = fl.length ? fl.map(f => `<li class="${f.level}">${esc(f.text)}${f.act ? `<span class="fact">${f.act}</span>` : ''}</li>`).join('') : (ready ? '<li>Clear skies: nobody is overloaded and every task finishes on time, even with the safety buffer.</li>' : '');
 
     // loads
     $('loads').innerHTML = S.members.map(m => {
       const r = sim.members[m.id];
       if (m.away) return `<div class="load" style="--mc:${colorOf(m.id)}"><div class="lname"><i></i>${esc(m.name)}</div><div class="bar"><span class="fill off" style="width:100%"></span></div><div class="lval">dropped out</div></div>`;
       const p = pct(r.util), cls = p > 100 ? 'bad' : p > 85 ? 'warn' : '';
-      return `<div class="load" style="--mc:${colorOf(m.id)}"><div class="lname"><i></i>${esc(m.name)}</div><div class="bar" role="img" aria-label="${esc(m.name)} ${p}% loaded"><span class="fill ${cls}" style="width:${Math.min(p, 100)}%"></span></div><div class="lval">${r.hours} of ${r.capacity} h · <b>${p > 998 ? '∞' : p}%</b></div></div>`;
+      const mine = FL.orderTasks(st.tasks).filter(t => sim.tasks[t.id] && sim.tasks[t.id].member === m.id && (Number(t.hours) || 0) > (Number(t.done) || 0));
+      const chips = mine.map(t => `<button type="button" class="tchip${t.lock ? ' locked' : ''}" data-drag="${esc(t.id)}" aria-haspopup="true" title="Drag to someone else, or tap to choose who does it">${t.lock ? '<span class="pinm" aria-hidden="true">●</span>' : ''}${esc(t.title)}<em>${esc(fmtH(Math.max(0, (Number(t.hours) || 0) - (Number(t.done) || 0))))}</em></button>`).join('');
+      return `<div class="load" data-drop="${esc(m.id)}" style="--mc:${colorOf(m.id)}"><div class="lname"><i></i>${esc(m.name)}</div><div class="bar" role="img" aria-label="${esc(m.name)} ${p}% loaded"><span class="fill ${cls}" style="width:${Math.min(p, 100)}%"></span></div><div class="lval">${r.hours} of ${r.capacity} h · <b>${p > 998 ? '∞' : p}%</b></div><div class="ltasks">${chips || '<span class="dim">No tasks right now. Drop one here.</span>'}</div></div>`;
     }).join('');
 
     // table
@@ -414,7 +462,35 @@
     for (let i = 0; i <= N; i += step) { const dt = FL.parseYmd(FL.addDays(S.start, i)); g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${dt.getDate()}/${dt.getMonth() + 1}</text>`; }
     for (const d of new Set(st.tasks.map(t => FL.daysBetween(S.start, t.due)))) if (d >= 0 && d < N) g += `<line class="dl" x1="${x(d + 1)}" x2="${x(d + 1)}" y1="${T}" y2="${H - B}"/>`;
     const idealEnd = Math.min(N, lastDue + 1);
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours of work left after each day, from ${Math.round(total)} hours down to ${Math.round(rem[rem.length - 1])}"><defs><linearGradient id="g-burn" x1="0" x2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="g-burna" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgba(34,211,238,.28)"/><stop offset="1" stop-color="rgba(34,211,238,0)"/></linearGradient></defs>${g}<polygon class="area" points="${x(0)},${y(0)} ${pts} ${x(N)},${y(0)}"/><polyline class="ideal" points="${x(0)},${y(total)} ${x(idealEnd)},${y(0)}"/><polyline class="plan" points="${pts}"/></svg><div class="key"><span><i></i>Planned work left</span><span><i class="dash"></i>Steady pace to the last deadline</span><span style="color:var(--bolt)">┆ deadlines</span></div>`;
+    const cross = `<g class="hair" hidden><line class="hl" y1="${T}" y2="${H - B}"/><circle class="hd" r="5"/><circle class="hi" r="4"/></g>`;
+    box.innerHTML = `<svg tabindex="0" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours of work left after each day, from ${Math.round(total)} hours down to ${Math.round(rem[rem.length - 1])}"><defs><linearGradient id="g-burn" x1="0" x2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="g-burna" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgba(34,211,238,.28)"/><stop offset="1" stop-color="rgba(34,211,238,0)"/></linearGradient></defs>${g}<polygon class="area" points="${x(0)},${y(0)} ${pts} ${x(N)},${y(0)}"/><polyline class="ideal" points="${x(0)},${y(total)} ${x(idealEnd)},${y(0)}"/><polyline class="plan" points="${pts}"/>${cross}</svg><div class="btip" role="status" aria-live="polite" hidden></div><div class="key"><span><i></i>Planned work left</span><span><i class="dash"></i>Steady pace to the last deadline</span><span style="color:var(--bolt)">┆ deadlines</span></div>`;
+    // hover or arrow keys: what is left after each day
+    const ideal = i => Math.max(0, total * (1 - i / Math.max(1, idealEnd)));
+    const dueOn = {}; for (const t of st.tasks) { const d = FL.daysBetween(S.start, t.due); (dueOn[d] = dueOn[d] || []).push(t.title); }
+    const svg = box.querySelector('svg'), hair = svg.querySelector('.hair'), tip = box.querySelector('.btip');
+    let at = -1;
+    const show = i => {
+      at = Math.max(0, Math.min(N, i)); hair.hidden = false; tip.hidden = false;
+      const X = x(at), Y = y(rem[at]);
+      hair.querySelector('.hl').setAttribute('x1', X); hair.querySelector('.hl').setAttribute('x2', X);
+      for (const c of hair.querySelectorAll('circle')) { c.setAttribute('cx', X); c.setAttribute('cy', at === 0 ? y(total) : Y); }
+      hair.querySelector('.hi').setAttribute('cy', y(ideal(at)));
+      const when = at === 0 ? 'At the start' : `After ${fmtDay(at - 1)}`, due = at > 0 ? dueOn[at - 1] : null;
+      const diff = rem[at] - ideal(at);
+      tip.innerHTML = `<b>${esc(when)}</b><span>${esc(fmtH(rem[at]))} left</span><span class="dim">${Math.abs(diff) < 0.5 ? 'right on a steady pace' : diff > 0 ? fmtH(diff) + ' behind a steady pace' : fmtH(-diff) + ' ahead of a steady pace'}</span>${due ? `<span class="due">Due that day: ${esc(due.slice(0, 2).join(', '))}${due.length > 2 ? ` and ${due.length - 2} more` : ''}</span>` : ''}`;
+      const rect = svg.getBoundingClientRect(), bw = box.getBoundingClientRect();
+      const px = rect.width ? (X / W) * rect.width + rect.left - bw.left : 0;
+      tip.style.left = Math.max(6, Math.min(bw.width - 190, px + 12)) + 'px';
+    };
+    const hide = () => { at = -1; hair.hidden = true; tip.hidden = true; };
+    svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); if (!r.width) return; const vx = (e.clientX - r.left) / r.width * W; show(Math.round((vx - L) / ((W - L - R) / N))); });
+    svg.addEventListener('pointerleave', hide);
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('focus', () => { if (at < 0) show(0); });
+    svg.addEventListener('keydown', e => {
+      const k = { ArrowRight: 1, ArrowLeft: -1, Home: -1e9, End: 1e9 }[e.key]; if (k === undefined) return;
+      e.preventDefault(); show(Math.abs(k) > 1 ? (k > 0 ? N : 0) : (at < 0 ? 0 : at + k));
+    });
     const done = rem[rem.length - 1] <= 1e-6;
     let fin = 0; for (let i = 1; i < rem.length; i++) if (rem[i] <= 1e-6) { fin = i - 1; break; }
     $('burn-note').textContent = done ? `${fmtH(total)} of work, with the buffer · all done by ${fmtDay(fin)}` : `${fmtH(total)} of work · ${fmtH(rem[rem.length - 1])} cannot fit before the deadlines`;
@@ -549,8 +625,9 @@
     if (rerender) { renderTeam(); renderTasks(); }
     $('busy').hidden = false;
     clearTimeout(timer);
-    timer = setTimeout(() => { replan(); $('busy').hidden = true; record(!hardChange); hardChange = false; }, 220);
+    timer = setTimeout(() => { replan(); $('busy').hidden = true; record(!hardChange); hardChange = false; afterPlan.splice(0).forEach(f => { try { f(); } catch (err) { console.error(err); } }); }, 220);
   }
+  const afterPlan = [];
 
   // ---------- undo and redo for every change ----------
   const hist = { past: [], future: [], cur: null, t: 0, soft: false };
@@ -576,10 +653,18 @@
   $('redo').addEventListener('click', redo);
 
   // ---------- celebration when the last storm clears ----------
+  // A rubber stamp for good news, like "Clear skies".
+  function stamp(text, el) {
+    if (reduced()) return;
+    const r = (el || $('ring-fg').closest('.ring')).getBoundingClientRect(), st = document.createElement('div');
+    st.className = 'stamp'; st.textContent = text; st.setAttribute('aria-hidden', 'true');
+    st.style.left = (r.left + r.width / 2) + 'px'; st.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(st); setTimeout(() => st.remove(), 1700);
+  }
   function burst() {
     if (reduced()) return;
     const r = $('ring-fg').closest('.ring').getBoundingClientRect();
-    const x = r.left + r.width / 2, y = r.top + r.height / 2, cols = ['#67e8f9', '#a78bfa', '#fbbf24', '#34d399', '#f472b6', '#ffffff'];
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, cols = ['#d9431e', '#f2b134', '#3b7dd8', '#2f9a6a', '#1d1b17', '#fbf8f0'];
     for (let i = 0; i < 42; i++) {
       const c = document.createElement('i'); c.className = 'confetti';
       const a = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 180;
@@ -851,9 +936,9 @@
     // used by modes.js (Manager and Crew modes); everything stays on this page
     internal: {
       get S() { return S; }, get plan() { return plan; }, FL, SKILLS, esc, fmtH, fmtDate, fmtDay, colorOf, nameOf, icon, today, newId, statusOf, donePct,
-      changed, toast, say, setView, setTab, clearAll, copyText, slider, syncSlider, burst,
+      changed, toast, say, setView, setTab, clearAll, copyText, slider, syncSlider, burst, stamp,
       focusStorm(m, d) { sel = { m, d }; setView('forecast'); renderForecast(); renderStorm(); },
-      W_WORD,
+      W_WORD, restStreaks, giveRest, moveTask,
     },
   };
 
@@ -904,7 +989,7 @@
     // Judge every move on the plan the app would really show: re-optimise with the new lock, then forecast it.
     const outcome = (lk, runs) => {
       const st = { ...base, tasks: base.tasks.map(t => lk[t.id] ? { ...t, lock: lk[t.id] } : t) };
-      const a = FL.optimize(st).assign, sc = FL.stormcast(st, a, runs, 13), e = FL.evalPlan(st, a);
+      const a = FL.optimize(st, { budgetMs: 300 }).assign, sc = FL.stormcast(st, a, runs, 13), e = FL.evalPlan(st, a);
       const heat = Object.values(sc.people).reduce((x, arr) => x + arr.reduce((y, c) => y + c.storm, 0), 0);
       return { st, assign: a, sc, storms: sc.stormDays, late: e.late, heat };
     };
@@ -1012,6 +1097,107 @@
     toast(to ? `Gave "${t.title}" to ${nameOf(to)}.` : `Crewcast now picks who does "${t.title}".`, () => { t.lock = prev; changed(true); });
   });
 
+  $('plan-empty').addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    const g = b.dataset.go;
+    if (g === 'add-member') { setTab('team'); $('add-member').click(); }
+    else if (g === 'add-task') { setTab('tasks'); $('add-task').click(); }
+    else if (g === 'paste') { setTab('project'); $('parse-text').focus(); }
+    else document.querySelector('[data-sample=science]').click();
+  });
+
+  // ---------- drag a task to someone else ----------
+  function moveTask(id, to) {
+    const t = S.tasks.find(x => x.id === id); if (!t || !plan) return;
+    const cur = plan.sim.tasks[id] && plan.sim.tasks[id].member;
+    if (to === cur && t.lock === to) return;
+    const prev = t.lock || '', b = { storms: plan.sc ? plan.sc.stormDays : 0, score: plan.score };
+    t.lock = to; changed(true);
+    afterPlan.push(() => {
+      const a = { storms: plan.sc ? plan.sc.stormDays : 0, score: plan.score };
+      const bits = [];
+      if (a.score !== b.score) bits.push(`fairness ${b.score} → ${a.score}`);
+      if (a.storms !== b.storms) bits.push(`storm days ${b.storms} → ${a.storms}`);
+      const msg = to ? `Gave "${t.title}" to ${nameOf(to)}.` : `Crewcast now picks who does "${t.title}".`;
+      toast(msg + (bits.length ? ' ' + bits.join(', ') + '.' : ''), () => { t.lock = prev; changed(true); });
+      const who = to || (plan.sim.tasks[id] && plan.sim.tasks[id].member) || '', row = [...document.querySelectorAll('#loads [data-drop]')].find(x => x.dataset.drop === who);
+      if (row) { row.classList.remove('landed'); void row.offsetWidth; row.classList.add('landed'); }
+    });
+  }
+  function closePicker() { const p = $('tpick'); if (p) p.remove(); }
+  function openPicker(chip) {
+    closePicker();
+    const id = chip.dataset.drag, t = S.tasks.find(x => x.id === id); if (!t || !plan) return;
+    const cur = plan.sim.tasks[id] && plan.sim.tasks[id].member;
+    const left = m => { const r = plan.sim.members[m.id]; return r ? Math.max(0, r.capacity - r.hours) : 0; };
+    const opts = S.members.filter(m => !m.away && m.id !== cur).map(m => `<button type="button" role="menuitem" data-pick="${esc(m.id)}"><i style="--mc:${colorOf(m.id)}"></i>${esc(m.name)}<em>${esc(fmtH(left(m)))} free</em></button>`).join('');
+    const box = document.createElement('div');
+    box.id = 'tpick'; box.className = 'tpick glass'; box.setAttribute('role', 'menu'); box.setAttribute('aria-label', `Who does ${t.title}`);
+    box.innerHTML = `<div class="tph">Who does "${esc(t.title)}"?</div>${opts || '<div class="dim">Nobody else is free.</div>'}${t.lock ? '<button type="button" role="menuitem" data-pick="" class="auto">Let Crewcast choose</button>' : ''}`;
+    document.body.appendChild(box);
+    const r = chip.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left + scrollX)) + 'px';
+    box.style.top = (r.bottom + scrollY + 6) + 'px';
+    box._chip = chip;
+    const first = box.querySelector('button'); if (first) first.focus();
+  }
+  document.addEventListener('click', e => {
+    const p = $('tpick'); if (!p) return;
+    const b = e.target.closest('#tpick [data-pick]');
+    if (b) { const id = p._chip.dataset.drag; closePicker(); moveTask(id, b.dataset.pick); return; }
+    if (!e.target.closest('#tpick') && !e.target.closest('[data-drag]')) closePicker();
+  });
+  document.addEventListener('keydown', e => {
+    const p = $('tpick'); if (!p) return;
+    if (e.key === 'Escape') { const c = p._chip; closePicker(); if (c && c.isConnected) c.focus(); e.stopPropagation(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const bs = [...p.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+      bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); e.preventDefault();
+    }
+    if (e.key === 'Tab') closePicker();
+  }, true);
+  (() => {
+    const loads = $('loads'); let drag = null;
+    loads.addEventListener('pointerdown', e => {
+      const chip = e.target.closest('[data-drag]'); if (!chip || e.button > 0) return;
+      drag = { chip, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+    });
+    const target = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('#loads [data-drop]') : null; };
+    document.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+        drag.on = true; closePicker();
+        const g = drag.chip.cloneNode(true); g.className = 'tchip ghost-drag'; g.removeAttribute('data-drag'); g.style.setProperty('--mc', getComputedStyle(drag.chip).getPropertyValue('--mc')); document.body.appendChild(g); drag.g = g;
+        drag.chip.classList.add('dragging'); loads.classList.add('dragmode');
+        try { drag.chip.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      e.preventDefault();
+      drag.g.style.transform = `translate(${e.clientX + 10}px, ${e.clientY + 8}px)`;
+      const t = target(e.clientX, e.clientY);
+      loads.querySelectorAll('.droptarget').forEach(x => { if (x !== t) x.classList.remove('droptarget'); });
+      if (t) t.classList.add('droptarget');
+    });
+    const end = (e, cancel) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      if (!d.on) return;
+      d.g.remove(); d.chip.classList.remove('dragging'); loads.classList.remove('dragmode');
+      loads.querySelectorAll('.droptarget').forEach(x => x.classList.remove('droptarget'));
+      d.chip._dragged = Date.now();
+      if (cancel) return;
+      const t = target(e.clientX, e.clientY);
+      if (t && !t.contains(d.chip)) moveTask(d.chip.dataset.drag, t.dataset.drop);
+    };
+    document.addEventListener('pointerup', e => end(e, false));
+    document.addEventListener('pointercancel', e => end(e, true));
+    loads.addEventListener('click', e => {
+      const chip = e.target.closest('[data-drag]'); if (!chip) return;
+      if (chip._dragged && Date.now() - chip._dragged < 400) return;
+      if ($('tpick') && $('tpick')._chip === chip) closePicker(); else openPicker(chip);
+    });
+  })();
+
   // ---------- calendar view ----------
   let calPage = 0;
   function renderCalView() {
@@ -1048,12 +1234,23 @@
         <span class="chips">${(chips.length > 4 ? chips.slice(0, 3) : chips).join('')}${more}</span></button>`;
     }
     box.innerHTML = head + cells;
+    // small screens get an agenda: one row per day that has work or a deadline
+    let ag = '';
+    for (let d = Math.max(0, w0 * 7 - dow); d <= Math.min(last, Math.min(weeks, w0 + 2) * 7 - dow - 1); d++) {
+      const sess = byDay[d] || [], due = dues[d] || []; if (!sess.length && !due.length) continue;
+      const date = FL.addDays(S.start, d), hrs = sess.reduce((a, x) => a + x.h, 0);
+      let worst = 0; if (plan.sc) for (const m of S.members) if (!m.away && (!calWho || m.id === calWho) && plan.sc.people[m.id] && plan.sc.people[m.id][d]) worst = Math.max(worst, plan.sc.people[m.id][d].storm);
+      ag += `<li class="aday${d === todayIdx ? ' today' : ''}${worst >= 0.5 ? ' stormy' : ''}" data-cday="${d}"><div class="ahead">${esc(fmtDate(date))}${worst >= 0.5 ? ' <span class="cbolt" title="Storm likely">⚡</span>' : ''}${hrs ? `<span class="chrs">${fmtH(hrs)}</span>` : ''}</div><div class="chips">${due.map(x => `<span class="chip due${x.late ? ' late' : ''}" style="--mc:${colorOf(x.m)}"><span class="ct">Due: ${esc(x.t.title)}</span></span>`).join('')}${sess.map(x => `<span class="chip" style="--mc:${colorOf(x.m)}"><i></i><span class="ct">${calWho ? '' : esc(nameOf(x.m)) + ': '}${esc(x.t.title)}</span><b>${fmtH(x.h)}</b></span>`).join('')}</div></li>`;
+    }
+    const agl = $('calv-list'); if (agl) agl.innerHTML = ag || '<li class="hint">Nothing planned in these two weeks.</li>';
     const a = FL.addDays(S.start, w0 * 7 - dow), b = FL.addDays(S.start, Math.min(weeks, w0 + 2) * 7 - dow - 1);
     $('calv-title').textContent = `${fmtDate(a)} to ${fmtDate(b)}`;
     $('calv-prev').disabled = calPage === 0; $('calv-next').disabled = calPage >= pages - 1;
     const tot = Object.values(byDay).flat().length;
     $('calv-note').textContent = `${tot} work ${tot === 1 ? 'session' : 'sessions'}${calWho ? ' for ' + nameOf(calWho) : ''}, ${Object.values(dues).flat().length} deadlines.${calWho ? '' : ' Each colour is one person, as in the pills above.'} Tap a day to open its plan.`;
   }
+  $('flags').addEventListener('click', e => { const b = e.target.closest('[data-rest]'); if (b) giveRest(b.dataset.rest); });
+  $('calv-list').addEventListener('click', e => { const c = e.target.closest('[data-cday]'); if (!c) return; S.day = Math.max(0, +c.dataset.cday); setView('today'); renderToday(); });
   $('calv').addEventListener('click', e => {
     const c = e.target.closest('[data-cday]'); if (!c || c.classList.contains('out')) return;
     S.day = Math.max(0, +c.dataset.cday); setView('today'); renderToday();
@@ -1180,7 +1377,7 @@
   })();
 
   // ---------- phone pill ----------
-  $('pill').addEventListener('click', () => { const b = $('board'); if (b.scrollIntoView) b.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); });
+  $('pill').addEventListener('click', () => { if (window.CrewcastModes && window.CrewcastModes.role !== 'plan') window.CrewcastModes.setRole('plan', true); setView('forecast'); const b = $('board'); if (b.scrollIntoView) b.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(es => { for (const en of es) $('pill').classList.toggle('show', !en.isIntersecting && window.scrollY > 400); }, { threshold: 0.02 }).observe($('board'));
   }

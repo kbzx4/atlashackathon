@@ -33,5 +33,15 @@ ok(FL.cost({ ...base(), mode: 'nope' }, FL.optimize(base()).assign) === FL.cost(
 // weekly busy days
 const wk = { name: 'W', weekday: 2, weekend: 3, offDow: [2] }; // busy on Tuesdays
 ok(FL.capacityOn(wk, '2026-12-22', 0) === 0 && FL.capacityOn(wk, '2026-12-23', 0) === 2, 'weekly busy day has no free time');
+// a big crew stays quick and still plans well
+{
+  const SK = ['writing', 'research', 'data', 'design', 'coding'];
+  const members = [...Array(40)].map((_, i) => ({ id: 'm' + i, name: 'M' + i, weekday: 2 + i % 3, weekend: 3 + i % 4, skills: { [SK[i % 5]]: 3, [SK[(i + 1) % 5]]: 2 } }));
+  const tasks = [...Array(120)].map((_, i) => ({ id: 't' + i, title: 'T' + i, hours: 2 + i % 7, due: D(5 + i % 20), skill: SK[i % 5], after: i > 3 && i % 4 === 0 ? ['t' + (i - 2)] : [] }));
+  const st = { start, members, tasks }, t0 = Date.now(), opt = FL.optimize(st), ms = Date.now() - t0;
+  const sim = FL.simulate(st, opt.assign), late = tasks.filter(t => sim.tasks[t.id].late > 0).length;
+  ok(ms < 4000, '40 people and 120 tasks plan in under 4 s: ' + ms + ' ms');
+  ok(tasks.every(t => opt.assign[t.id]) && late === 0 && FL.fairnessScore(st, sim) >= 85, 'big crew: every task placed, none late, fair: ' + FL.fairnessScore(st, sim));
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

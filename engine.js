@@ -145,18 +145,70 @@
     if (!active.length) return { assign, cost: cost(state, assign) };
     const order = orderTasks(state.tasks).filter(t => !locked(t))
       .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : effHours(b, 1) - effHours(a, 1)));
+    // With a big crew, only try the few people with the most room and the best skill fit.
+    const bigGreedy = order.length * active.length > (opts.bigAt || 240);
+    const room = {}, load = {};
+    if (bigGreedy) {
+      const H = horizonOf(state);
+      for (const mid of active) { const m = state.members.find(x => x.id === mid); let c = 0; for (let d = 0; d < H; d++) c += capacityOn(m, state.start, d); room[mid] = Math.max(c, 0.1); load[mid] = 0; }
+      for (const t of state.tasks) if (assign[t.id] && load[assign[t.id]] !== undefined) load[assign[t.id]] += effHours(t, 1);
+    }
     for (const t of order) {
       let best = null, bestC = Infinity;
-      for (const mid of active) {
+      let cands = active;
+      if (bigGreedy) {
+        const h = effHours(t, 1);
+        cands = active.slice().sort((a, b) => {
+          const ma = state.members.find(x => x.id === a), mb = state.members.find(x => x.id === b);
+          return (load[a] + h) / room[a] + 0.25 * SKILL_PENALTY[skillLevel(ma, t.skill)] - ((load[b] + h) / room[b] + 0.25 * SKILL_PENALTY[skillLevel(mb, t.skill)]);
+        }).slice(0, 6);
+      }
+      for (const mid of cands) {
         assign[t.id] = mid;
         const sub = { ...state, tasks: state.tasks.filter(x => assign[x.id] !== undefined) };
         const c = cost(sub, assign);
         if (c < bestC - 1e-9) { bestC = c; best = mid; }
       }
       assign[t.id] = best;
+      if (bigGreedy) load[best] += effHours(t, 1);
     }
     let cur = cost(state, assign);
     const free = state.tasks.filter(t => !locked(t));
+    // Small crews get the full best-move search. Big crews take each move that helps as soon
+    // as it is found and stop at a time budget, so the page stays quick with 20+ people.
+    const big = free.length * active.length > (opts.bigAt || 240);
+    const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+    const t0 = now(), budget = opts.budgetMs || (big ? 900 : Infinity), over = () => now() - t0 > budget;
+    if (big) {
+      for (let round = 0; round < maxRounds * 4 && !over(); round++) {
+        let improved = false;
+        for (const t of free) {
+          const was = assign[t.id]; let bestM = was, bestC = cur;
+          for (const mid of active) {
+            if (mid === was) continue;
+            assign[t.id] = mid;
+            const c = cost(state, assign);
+            if (c < bestC - 1e-6) { bestC = c; bestM = mid; }
+          }
+          assign[t.id] = bestM;
+          if (bestM !== was) { cur = bestC; improved = true; }
+          if (over()) break;
+        }
+        if (!improved && !over()) {
+          swaps: for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+            const a = free[i].id, b = free[j].id;
+            if (assign[a] === assign[b]) continue;
+            [assign[a], assign[b]] = [assign[b], assign[a]];
+            const c = cost(state, assign);
+            if (c < cur - 1e-6) { cur = c; improved = true; break swaps; }
+            [assign[a], assign[b]] = [assign[b], assign[a]];
+            if ((j & 15) === 0 && over()) break swaps;
+          }
+        }
+        if (!improved) break;
+      }
+      return { assign, cost: cur };
+    }
     for (let round = 0; round < maxRounds; round++) {
       let bestMove = null, bestC = cur;
       for (const t of free) {

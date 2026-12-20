@@ -32,7 +32,13 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
   - **Planner**: build the crew, tasks and plan.
   - **Manager**: the whole team at a glance: a card per person with load, status and their week, a "Needs you" list (requests, storms, late tasks, tasks nobody has started, expert notes, and the single move that would even out the load most) with one-tap actions (including moving a swamped teammate's work off today), an activity feed, a copyable status report and daily stand-up, and a "Who did what so far" table (hours logged, share of the work, tasks done, notes, tasks taken over) for the contribution note many teachers ask for.
   - **Crew** (collaboration): pick your name to see only your tasks and your week, with a ten-second daily check-in (Ready to work, A bit busy, Swamped, plus one line for the team), today's sessions and a focus timer that logs the time when you stop. Tap a day in your week you can't work and the plan moves around it. Update progress, leave notes on tasks, and ask the team: "I'm stuck", "Hand it off" (to anyone or one person) or "I need more time". Teammates can take a task over; the manager approves hand-offs and new deadlines. Requests, notes, check-ins and the activity feed are part of the plan, so signed-in teams share them live.
-- **Motion that explains.** Every pill group and tab bar has a sliding highlight, buttons ripple, views slide in, counters count, and forecast tiles pop when their weather changes, so you can see what a change did. All of it turns off when the device asks for reduced motion.
+- **Rest-day guard:** anyone planned to work more than a week straight gets a warning, and one tap gives them a day off that makes no task late.
+- **Command menu, tour and wide view.** Press Ctrl+K (or /) to jump to any view, mode, sample or action by typing a few letters. A 30-second guided tour spotlights the main features. Press W for a wide view that gives the plan the whole width. "Download CSV" saves who does what, when, as a spreadsheet. On phones the calendar becomes an agenda list and "Needs you" moves to the top of Manager mode.
+- **Drag a task to someone else.** Under "Everyone's load", each person's tasks sit as chips. Drag one onto another person, or tap it to pick who does it, and Crewcast says what that did to fairness and storms, with Undo.
+- **Big crews stay quick.** With 20 or more people the planner takes each helpful move as soon as it finds it and stops at a time budget, so 40 people and 120 tasks plan in about 1.5 seconds.
+- **A look of its own.** A paper-and-ink "weather almanac" style: Fraunces headlines, Schibsted Grotesk text, mono numbers, flat print-colour weather icons and a weather-map hero. A night edition is one tap away (or press T).
+- **Small fun touches.** Buttons press down like keys, pill highlights squish as they slide, a rubber stamp says "Clear skies" when the last storm goes and "Done" when you finish a task, toasts slide up like tickets, and the work-left chart shows each day on hover or with the arrow keys. All motion turns off when the device asks for reduced motion.
+- **A friendlier start.** An empty plan shows two steps (add your crew, add your tasks) that tick off as you go, or loads a sample crew in one tap.
 - Save and open project files (JSON), print view, keyboard and screen-reader friendly, reduced-motion support, phone layout.
 
 Everything runs in the browser, with no account needed. Signing in is optional: it only turns on live team sharing (below). Signed out, no data leaves the device.
@@ -63,7 +69,7 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 ## Files
 
 - `index.html`, `app.js`: the page.
-- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion.
+- `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme and CSV export. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
 - `engine.js`: planning engine (pure functions, also runs in Node).
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
@@ -82,6 +88,7 @@ node tests/storm_experiment.js 200
 node tests/test_engine3.js
 node tests/test_features.js
 node tests/test_modes.js
+node tests/test_extras.js
 node tests/test_sync_ui.js
 # Needs Java and the Firebase emulator:
 npm install firebase firebase-tools@14
