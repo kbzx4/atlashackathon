@@ -1,0 +1,434 @@
+// Ask Crewcast: a plan assistant that runs on this device.
+// It reads plain questions and commands, answers from the real planning engine (the same plan,
+// forecast and explanations the page shows), and changes the plan only through the page's own
+// functions, so every change has Undo. No AI service, no API key, nothing leaves the browser.
+(function (root) {
+  'use strict';
+
+  // ---------- words ----------
+  const STOP = new Set('a an the to for of on in at by with and or is are was be it its this that these those my our your their his her me us we i you he she they them do does did doing done get got gets have has had not no yes please can could would should will shall may might what whats which who whos whom why how when where task tasks job work one ones from into onto out about than then so if just also any all some more most less least much many very really there here off up down over under again let lets make go give move assign hand put switch swap reassign instead someone somebody anyone person people crew team teammate teammates'.split(' '));
+  const DOW = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const LV = ['new to', 'learning', 'good at', 'strong at'];
+  const norm = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
+  const words = s => norm(s).replace(/'s\b/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  const pct = x => Math.round((Number(x) || 0) * 100) + '%';
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
+  const listOf = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1];
+  const q = t => `"${t}"`;
+
+  // ---------- finding people, tasks and days in a sentence ----------
+  function findMembers(text, S) {
+    const w = words(text), out = [];
+    for (const m of S.members) {
+      const nw = words(m.name); if (!nw.length) continue;
+      const first = nw[0];
+      let at = -1;
+      for (let i = 0; i < w.length; i++) if (w[i] === first || (first.length >= 4 && w[i].length >= 4 && (w[i].startsWith(first.slice(0, 4)) && Math.abs(w[i].length - first.length) <= 2))) { at = i; break; }
+      if (at >= 0) out.push({ m, at });
+    }
+    return out.sort((a, b) => a.at - b.at).map(x => x.m);
+  }
+  // Score every task by the words it shares with the sentence; skill words count a little.
+  function findTasks(text, S, skip) {
+    const w = words(text).filter(x => !STOP.has(x) && !(skip || []).includes(x));
+    if (!w.length) return [];
+    const ws = new Set(w), scored = [];
+    for (const t of S.tasks) {
+      const tw = words(t.title).filter(x => !STOP.has(x));
+      let s = 0;
+      for (const x of tw) {
+        if (ws.has(x)) s += 2;
+        else if (x.length >= 4 && w.some(y => y.length >= 4 && (y.startsWith(x.slice(0, 4)) || x.startsWith(y.slice(0, 4))))) s += 1;
+      }
+      if (ws.has(t.skill)) s += 0.6;
+      if (s > 0) scored.push({ t, s: s / Math.sqrt(Math.max(1, tw.length)) });
+    }
+    scored.sort((a, b) => b.s - a.s);
+    if (!scored.length) return [];
+    const top = scored[0].s;
+    return scored.filter(x => x.s >= top - 1e-9).map(x => x.t);
+  }
+  function dayIndex(text, S, FL) {
+    const s = norm(text), start = FL.parseYmd(S.start);
+    const H = Math.max(0, FL.daysBetween(S.start, S.deadline || S.start)) + 7;
+    const idx = ymd => FL.daysBetween(S.start, ymd);
+    if (/\btoday\b|\btonight\b/.test(s)) return [idx(FL.ymd(new Date()))];
+    if (/\btomorrow\b/.test(s)) return [idx(FL.ymd(new Date())) + 1];
+    if (/\b(this|the|next|on the|at the) weekend\b|\bweekend\b/.test(s)) { const g = start.getDay(); const sat = g === 0 ? -1 : (6 - g); const out = [sat, sat + 1].filter(d => d >= 0); if (/\bnext weekend\b/.test(s)) return out.map(d => d + 7); return out; }
+    if (/\b(this|the whole|all) week\b/.test(s)) return [0, 1, 2, 3, 4, 5, 6];
+    let m = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (m) return [idx(m[0])];
+    m = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+    if (m) {
+      const day = Number(/\d/.test(m[1]) ? m[1] : m[2]), mon = MON.indexOf((/\d/.test(m[1]) ? m[2] : m[1]).slice(0, 3));
+      let y = start.getFullYear(), dt = new Date(y, mon, day);
+      if (FL.daysBetween(S.start, FL.ymd(dt)) < -60) dt = new Date(y + 1, mon, day);
+      return [idx(FL.ymd(dt))];
+    }
+    for (let k = 0; k < 7; k++) {
+      const name = DOW[k];
+      if (new RegExp('\\b' + name.slice(0, 3) + '(?:' + name.slice(3) + ')?s?\\b').test(s)) {
+        let d = (k - start.getDay() + 7) % 7;
+        if (/\bnext\b/.test(s) && d < 7) d += 7;
+        return d <= H ? [d] : [];
+      }
+    }
+    return null;
+  }
+  const dayWord = (FL, S, d) => FL.parseYmd(FL.addDays(S.start, d)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // ---------- reading the plan ----------
+  const ownerOf = (plan, id) => plan.sim.tasks[id] && plan.sim.tasks[id].member;
+  const nameOf = (S, id) => (S.members.find(m => m.id === id) || {}).name || 'nobody';
+  const lvl = (m, skill) => Math.max(0, Math.min(3, Number((m.skills || {})[skill]) || 0));
+  const left = t => Math.max(0, (Number(t.hours) || 0) - (Number(t.done) || 0));
+  function engineState(S) {
+    return { ...S, tasks: S.tasks.map(t => ({ ...t, hours: Number(t.hours) || 0, done: Number(t.done) || 0, after: (t.after || []).filter(Boolean) })), members: S.members.map(m => ({ ...m, weekday: Number(m.weekday) || 0, weekend: Number(m.weekend) || 0 })) };
+  }
+  function stormsIn(plan, m, from, to) {
+    const arr = (plan.sc && plan.sc.people[m.id]) || [];
+    return arr.filter(c => c.day >= from && c.day <= to && c.weather === 'storm');
+  }
+
+  // ---------- understanding a message ----------
+  function intentOf(text, ctx) {
+    const s = norm(text).trim(), S = ctx.S;
+    if (!s) return { kind: 'empty' };
+    if (/^(undo|undo (that|it|this)|put it back|go back|revert( that)?|cancel that)[.!]*$/.test(s)) return { kind: 'undo' };
+    if (/^(redo)[.!]*$/.test(s)) return { kind: 'redo' };
+    if (ctx.pending && /^(yes|yep|yeah|sure|ok|okay|do it|apply( it)?|go ahead|make it so|please do|confirm)\b/.test(s)) return { kind: 'apply' };
+    if (ctx.pending && /^(no|nope|nah|never ?mind|forget it|don't|leave it)\b/.test(s)) return { kind: 'dismiss' };
+    if (/^(hi|hey|hello|yo|hiya|good (morning|afternoon|evening))\b[!.]*$/.test(s)) return { kind: 'hello' };
+    if (/\b(help|what can (you|i)|how do i use|examples?|commands?)\b/.test(s) && s.length < 60) return { kind: 'help' };
+    if (/\b(thanks|thank you|thx|cheers|nice|great|cool)\b/.test(s) && s.length < 30) return { kind: 'thanks' };
+    if (/\b(clear|fix|sort out|get rid of|remove)\b.*\b(storms?|overload|all)\b/.test(s)) return { kind: 'clear' };
+    if (/\blet crewcast (choose|pick|decide)\b|\bunlock\b|\bunpin\b|\bunfix\b/.test(s)) return { kind: 'release' };
+    const mv = s.match(/\b(move|give|assign|hand|reassign|pass|switch|put)\b(.*)\b(to|onto|over to)\b(.*)$/);
+    if (mv) return { kind: 'move', taskText: mv[2], whoText: mv[4] };
+    if (/\b(what if|what happens if|suppose|imagine|if)\b/.test(s) && /\b(out|away|off|busy|sick|ill|unavailable|can'?t (make it|come|work)|cannot|absent|travell?ing|on holiday|on vacation|drops? out|leaves?|quits?)\b/.test(s)) return { kind: 'whatif' };
+    if (/\b(is|are|will be|'s)\s+(out|away|off|sick|ill|busy|unavailable|absent)\b/.test(s) && findMembers(s, S).length) return { kind: 'whatif' };
+    if (/\bwhy\b/.test(s)) return { kind: 'why' };
+    if (/\b(overload\w*|storms?|stormy|busiest|swamped|too much|struggling|stressed|burn\w* out|drowning)\b/.test(s)) return { kind: 'storms' };
+    if (/\b(free time|spare time|lightest|least busy|who can take|room for|has room|most room|more room|any room|has capacity|capacity|space for|who'?s free|most free)\b/.test(s)) return { kind: 'room' };
+    if (/\b(how are we|how'?s it going|how is it going|status|summary|overview|on track|fairness|score|how fair)\b/.test(s)) return { kind: 'status' };
+    if (/\b(when|late|finish|done by|on time|due|deadline)\b/.test(s) && findTasks(s, S).length) return { kind: 'when' };
+    if (/\b(late|behind|running late|miss)\b/.test(s)) return { kind: 'late' };
+    if (/^(when|how long)\b/.test(s)) return { kind: 'whenmissing' };
+    const ms = findMembers(s, S);
+    if (ms.length && (/\b(doing|tasks?|work(ing)?|plate|jobs?|load|week|schedule|busy|assigned|has|have|on)\b/.test(s) || words(s).length <= 3)) return { kind: 'person', m: ms[0] };
+    if (findTasks(s, S).length) return { kind: 'task' };
+    return { kind: 'unknown' };
+  }
+
+  // ---------- answers (pure: they read the plan and return words, plus an action to run) ----------
+  function answer(text, ctx) {
+    const { S, plan, FL } = ctx;
+    const it = intentOf(text, ctx);
+    if (it.kind === 'empty') return { text: '' };
+    if (!plan || !S.members.length || !S.tasks.length) {
+      if (['hello', 'help', 'thanks'].includes(it.kind)) return { text: helpText(ctx) };
+      return { text: 'There is no plan yet. Add your crew and tasks first, or load a sample from the Project tab, and I can answer from it.' };
+    }
+    const H = plan.sc ? plan.sc.horizon : 13;
+    switch (it.kind) {
+      case 'hello': return { text: `Hi. I read the plan on this page and can change it for you. ${summaryLine(ctx)} Ask me who is overloaded, why someone got a task, or what happens if someone is out.` };
+      case 'thanks': return { text: 'Any time. Undo is always one message away.' };
+      case 'help': return { text: helpText(ctx) };
+      case 'undo': return { text: 'Undoing the last change.', act: { type: 'undo' } };
+      case 'redo': return { text: 'Putting the change back.', act: { type: 'redo' } };
+      case 'dismiss': return { text: 'Okay, nothing changed.', clearPending: true };
+      case 'apply': return applyPending(ctx);
+      case 'status': return { text: summaryLine(ctx, true) };
+      case 'storms': return stormsAnswer(text, ctx, H);
+      case 'room': return roomAnswer(ctx);
+      case 'late': return lateAnswer(ctx);
+      case 'clear': {
+        const n = plan.sc ? plan.sc.stormDays : 0;
+        if (!n) return { text: 'There are no storm days to clear. The forecast is clear for everyone.' };
+        return { text: `Looking for task moves that clear the ${plural(n, 'storm day')} without making anything late. Each move shows on the page, and Undo puts them all back.`, act: { type: 'clear' } };
+      }
+      case 'release': {
+        const t = findTasks(text, S)[0];
+        if (!t) return { text: 'Which task should Crewcast choose for again? Say its name, for example "let Crewcast choose the poster".' };
+        if (!t.lock) return { text: `Crewcast already picks who does ${q(t.title)}.` };
+        return { text: `Crewcast will pick who does ${q(t.title)} again.`, act: { type: 'move', task: t.id, to: '' } };
+      }
+      case 'move': return moveAnswer(it, ctx);
+      case 'whatif': return whatIfAnswer(text, ctx);
+      case 'why': return whyAnswer(text, ctx);
+      case 'when': return whenAnswer(text, ctx);
+      case 'whenmissing': return { text: `Which task? I know ${S.tasks.length > 4 ? S.tasks.slice(0, 4).map(t => q(t.title)).join(', ') + ' and ' + (S.tasks.length - 4) + ' more' : listOf(S.tasks.map(t => q(t.title)))}.` };
+      case 'person': return personAnswer(it.m, ctx);
+      case 'task': {
+        const ts = findTasks(text, S);
+        if (ts.length > 1) return { text: `Did you mean ${listOf(ts.slice(0, 3).map(t => q(t.title)))}? Say a bit more of the name.` };
+        const t = ts[0], who = ownerOf(plan, t.id);
+        return { text: `${q(t.title)} is with ${nameOf(S, who)}. ${plan.why[t.id] || ''}`.trim() };
+      }
+      default: return { text: `I didn't catch that. You could ask:\n` + examples(ctx).slice(0, 3).map(e => '• ' + e).join('\n') };
+    }
+  }
+
+  function summaryLine(ctx, long) {
+    const { plan, FL } = ctx;
+    const storms = plan.sc ? plan.sc.stormDays : 0, late = FL.evalPlan(plan.st, plan.assign).late;
+    const chance = plan.risk ? Math.round(plan.risk.project * 100) : null;
+    let s = `Fairness is ${plan.score} out of 100, with ${plural(storms, 'storm day')} ahead and ${plural(late, 'task')} finishing late.`;
+    if (long && chance != null) s += ` In ${plan.risk.runs} replays with realistic overruns, everything lands on time ${chance}% of the time.`;
+    if (long && plan.base) s += ` Giving each task to whoever is best at it would score ${plan.base.score}.`;
+    return s;
+  }
+  function stormsAnswer(text, ctx, H) {
+    const { S, plan, FL } = ctx;
+    const days = dayIndex(text, S, FL);
+    const from = days && days.length ? Math.min(...days) : 0, to = days && days.length ? Math.max(...days) : H;
+    const contiguous = days && days.length > 1 && to - from === days.length - 1;
+    const span = days && days.length ? (days.length === 1 ? 'on ' + dayWord(FL, S, from) : contiguous ? 'between ' + dayWord(FL, S, from) + ' and ' + dayWord(FL, S, to) : 'on ' + listOf(days.map(d => dayWord(FL, S, d)))) : 'in the forecast';
+    const keep = d => !days || !days.length || days.includes(d);
+    const rows = S.members.filter(m => !m.away).map(m => ({ m, st: stormsIn(plan, m, from, to).filter(c => keep(c.day)), util: plan.sim.members[m.id] ? plan.sim.members[m.id].util : 0 })).filter(r => r.st.length).sort((a, b) => b.st.length - a.st.length || b.util - a.util);
+    if (!rows.length) {
+      const busiest = S.members.filter(m => !m.away).sort((a, b) => (plan.sim.members[b.id].util || 0) - (plan.sim.members[a.id].util || 0))[0];
+      return { text: `Nobody is in a storm ${span}.` + (busiest ? ` The fullest week is ${busiest.name}'s, at ${pct(Math.min(plan.sim.members[busiest.id].util, 9.99))} of their free time.` : '') };
+    }
+    const lines = rows.map(r => `${r.m.name}: ${plural(r.st.length, 'storm day')} (${r.st.slice(0, 3).map(c => dayWord(FL, S, c.day) + ' ' + pct(c.storm)).join(', ')}${r.st.length > 3 ? ', …' : ''})`);
+    const first = rows[0];
+    return { text: `${rows.length === 1 ? first.m.name + ' is' : rows.length + ' people are'} overloaded ${span}.\n` + lines.map(l => '• ' + l).join('\n') + `\nSay "clear the storms" and I'll look for moves, or tap a storm in the forecast.`, focus: { m: first.m.id, d: first.st[0].day } };
+  }
+  function roomAnswer(ctx) {
+    const { S, plan } = ctx;
+    const rows = S.members.filter(m => !m.away).map(m => ({ m, u: plan.sim.members[m.id] ? plan.sim.members[m.id].util : 0 })).sort((a, b) => a.u - b.u);
+    if (!rows.length) return { text: 'Everyone is marked away.' };
+    const top = rows[0];
+    return { text: `${top.m.name} has the most room, using ${pct(Math.min(top.u, 9.99))} of their free time.\n` + rows.map(r => `• ${r.m.name}: ${pct(Math.min(r.u, 9.99))}`).join('\n') };
+  }
+  function lateAnswer(ctx) {
+    const { S, plan } = ctx;
+    const late = S.tasks.filter(t => plan.sim.tasks[t.id] && plan.sim.tasks[t.id].late > 0);
+    const shaky = S.tasks.filter(t => plan.risk && plan.risk.tasks[t.id] < 0.6 && !late.includes(t)).sort((a, b) => plan.risk.tasks[a.id] - plan.risk.tasks[b.id]);
+    if (!late.length && !shaky.length) return { text: 'Nothing is planned to finish late, and every task lands on time in most replays.' };
+    let s = late.length ? `${plural(late.length, 'task')} would finish late as planned:\n` + late.map(t => `• ${q(t.title)} (${nameOf(S, ownerOf(plan, t.id))}), ${plural(plan.sim.tasks[t.id].late === Infinity ? 0 : plan.sim.tasks[t.id].late, 'day')} late`).join('\n') : 'Nothing is planned to finish late.';
+    if (shaky.length) s += `\nOn time in fewer than 6 of 10 replays: ${listOf(shaky.slice(0, 3).map(t => `${q(t.title)} (${pct(plan.risk.tasks[t.id])})`))}. Start these first.`;
+    return { text: s };
+  }
+  function personAnswer(m, ctx) {
+    const { S, plan, FL } = ctx;
+    if (m.away) return { text: `${m.name} is marked away, so they have no tasks.` };
+    const mine = S.tasks.filter(t => ownerOf(plan, t.id) === m.id && left(t) > 0);
+    const u = plan.sim.members[m.id] ? plan.sim.members[m.id].util : 0, st = stormsIn(plan, m, 0, plan.sc ? plan.sc.horizon : 13);
+    if (!mine.length) return { text: `${m.name} has nothing open right now.` };
+    return { text: `${m.name} has ${plural(mine.length, 'open task')}, using ${pct(Math.min(u, 9.99))} of their free time${st.length ? ', with ' + plural(st.length, 'storm day') : ''}.\n` + mine.map(t => `• ${q(t.title)}: ${t.skill}, ${Math.round(left(t) * 10) / 10} h left, due ${dayWord(FL, S, FL.daysBetween(S.start, t.due))}`).join('\n') };
+  }
+  function whenAnswer(text, ctx) {
+    const { S, plan, FL } = ctx;
+    const ts = findTasks(text, S);
+    if (ts.length > 1) return { text: `Which one: ${listOf(ts.slice(0, 3).map(t => q(t.title)))}?` };
+    const t = ts[0], r = plan.sim.tasks[t.id];
+    if (!r || !r.member) return { text: `${q(t.title)} has nobody who can do it yet.` };
+    const due = dayWord(FL, S, FL.daysBetween(S.start, t.due));
+    if (!Number.isFinite(r.finish)) return { text: `${q(t.title)} does not fit before the end of the plan as it stands. It is due ${due}.` };
+    const fin = dayWord(FL, S, r.finish), odds = plan.risk ? plan.risk.tasks[t.id] : null;
+    return { text: `${nameOf(S, r.member)} should finish ${q(t.title)} on ${fin}, ${r.late > 0 ? plural(r.late, 'day') + ' after it is due on ' + due : 'in time for ' + due}.` + (odds != null ? ` It lands on time in ${pct(odds)} of replays.` : '') };
+  }
+
+  function moveAnswer(it, ctx) {
+    const { S, plan } = ctx;
+    const who = findMembers(it.whoText, S)[0];
+    const ts = findTasks(it.taskText, S, who ? words(who.name) : []);
+    if (!who) {
+      const anyone = /\b(someone|anyone|somebody|whoever)\b/.test(norm(it.whoText));
+      if (anyone && ts.length === 1) return { text: `Crewcast will pick who does ${q(ts[0].title)}.`, act: { type: 'move', task: ts[0].id, to: '' } };
+      return { text: `Who should get it? I know ${listOf(S.members.map(m => m.name))}.` };
+    }
+    if (!ts.length) return { text: `Which task should go to ${who.name}? Say part of its name, for example ${q(S.tasks[0].title)}.` };
+    if (ts.length > 1) return { text: `Which one should go to ${who.name}: ${listOf(ts.slice(0, 3).map(t => q(t.title)))}?` };
+    const t = ts[0];
+    if (who.away) return { text: `${who.name} is marked away, so I can't give them ${q(t.title)}.` };
+    if (ownerOf(plan, t.id) === who.id && t.lock === who.id) return { text: `${q(t.title)} is already fixed to ${who.name}.` };
+    const lv = lvl(who, t.skill);
+    return { text: `Giving ${q(t.title)} to ${who.name}, who is ${LV[lv]} ${t.skill}. The plan re-balances around it.`, act: { type: 'move', task: t.id, to: who.id } };
+  }
+
+  function whyAnswer(text, ctx) {
+    const { S, plan, FL } = ctx;
+    const ms = findMembers(text, S), ts = findTasks(text, S, ms.flatMap(m => words(m.name)));
+    if (!ts.length) {
+      if (ms.length) {
+        const m = ms[0], st = stormsIn(plan, m, 0, plan.sc ? plan.sc.horizon : 13);
+        if (/\b(storm|overload|busy|swamped|stress)/.test(norm(text)) && st.length) {
+          const c = st[0], mine = S.tasks.filter(t => ownerOf(plan, t.id) === m.id && left(t) > 0 && Math.abs(FL.daysBetween(S.start, t.due) - c.day) <= 2);
+          return { text: `${m.name} has a ${pct(c.storm)} storm chance on ${dayWord(FL, S, c.day)} because ${mine.length ? listOf(mine.map(t => q(t.title))) + (mine.length === 1 ? ' is' : ' are') + ' due around then' : 'their tasks pile up around then'} and they have ${m.weekday} h on school days. Say "clear the storms" or move one of those tasks.`, focus: { m: m.id, d: c.day } };
+        }
+        if (/\b(storm|overload|busy|swamped|stress)/.test(norm(text))) { const u = plan.sim.members[m.id] ? plan.sim.members[m.id].util : 0; return { text: `${m.name} has no storm days in the forecast. They are using ${pct(Math.min(u, 9.99))} of their free time, so they have some slack.` }; }
+        return personAnswer(m, ctx);
+      }
+      return { text: 'Which task do you mean? Say part of its name, for example: why does ' + (S.members[0] ? S.members[0].name : 'Zara') + ' have ' + q(S.tasks[0].title) + '?' };
+    }
+    if (ts.length > 1) return { text: `Which one: ${listOf(ts.slice(0, 3).map(t => q(t.title)))}?` };
+    const t = ts[0], cur = ownerOf(plan, t.id), curM = S.members.find(m => m.id === cur);
+    if (!curM) return { text: `Nobody has ${q(t.title)} yet, because nobody who is available can fit it.` };
+    const neg = /\b(didn'?t|did not|doesn'?t|does not|not|isn'?t|wasn'?t|instead|rather than)\b/.test(norm(text));
+    const other = ms.find(m => m.id !== cur);
+    if (other) {
+      // "why didn't Riya get the design task?" — try it, and say what would happen
+      if (other.away) return { text: `${other.name} is marked away, so they can't take anything.` };
+      const ex = plan.experts && plan.experts[t.id];
+      if (ex && ex.expert === other.id) return { text: ex.text + ` To do it anyway, say: give ${shortTitle(t)} to ${other.name}.` };
+      const a2 = { ...plan.assign, [t.id]: other.id }, s2 = FL.simulate(plan.st, a2);
+      const lvO = lvl(other, t.skill), lvC = lvl(curM, t.skill);
+      const newLate = S.tasks.filter(x => s2.tasks[x.id] && plan.sim.tasks[x.id] && s2.tasks[x.id].late > 0 && !(plan.sim.tasks[x.id].late > 0));
+      const uO = s2.members[other.id].util, uO0 = plan.sim.members[other.id].util, uC = s2.members[cur].util;
+      const bits = [];
+      if (t.lock === cur) bits.push(`you fixed it to ${curM.name}`);
+      if (lvO < lvC) bits.push(`${curM.name} is ${LV[lvC]} ${t.skill} and ${other.name} is ${LV[lvO]} it`);
+      if (newLate.length) bits.push(`${listOf(newLate.slice(0, 2).map(x => q(x.title)))} would then finish late`);
+      if (uO > 1.0001) bits.push(`${other.name} would need ${pct(Math.min(uO, 9.99))} of their free time, more than they have`);
+      else if (!newLate.length && lvO >= lvC) bits.push(`${other.name} would go from ${pct(uO0)} to ${pct(uO)} of their free time while ${curM.name} drops to ${pct(uC)}, which is less even overall`);
+      if (!bits.length) bits.push(`the whole plan scores a little better this way`);
+      return { text: `${q(t.title)} went to ${curM.name} instead of ${other.name} because ${listOf(bits)}. If you want it anyway, say: give ${shortTitle(t)} to ${other.name}. Undo puts it back.` };
+    }
+    let s = `${q(t.title)} is with ${curM.name}: ${plan.why[t.id] || ''}`;
+    const ex = plan.experts && plan.experts[t.id];
+    if (ex) s += ` ${ex.text}`;
+    else if (!neg) s += ` Nobody is stronger at ${t.skill} than ${curM.name}.`;
+    return { text: s.trim() };
+  }
+  const shortTitle = t => q(t.title);
+
+  // "what if Aarav is out Thursday?" — re-plan a copy and compare, then offer to make it real.
+  function whatIfAnswer(text, ctx) {
+    const { S, plan, FL } = ctx;
+    const ms = findMembers(text, S);
+    if (!ms.length) return { text: `Who would be out? I know ${listOf(S.members.map(m => m.name))}.` };
+    const m = ms[0];
+    let days = dayIndex(text, S, FL);
+    const whole = !days || /\b(drops? out|leaves?|quits?|for good|the whole (project|time)|entirely)\b/.test(norm(text));
+    if (whole) days = null;
+    const dates = days ? days.filter(d => d >= 0).map(d => FL.addDays(S.start, d)) : [];
+    if (days && !dates.length) return { text: 'That day has already passed in this plan. Pick a day from today on.' };
+    const change = st => ({ ...st, members: st.members.map(x => x.id !== m.id ? x : whole ? { ...x, away: true } : { ...x, off: [...new Set([...(x.off || []), ...dates])] }) });
+    const base = engineState(S), st2 = change(base);
+    const size = S.tasks.length * S.members.filter(x => !x.away).length, runs = plan.sc ? plan.sc.runs : size > 900 ? 120 : size > 300 ? 200 : 300;
+    const a2 = FL.optimize(st2, { budgetMs: 350 }).assign, e2 = FL.evalPlan(st2, a2), sc2 = FL.stormcast(st2, a2, runs, 13);
+    const e1 = { score: plan.score, late: FL.evalPlan(plan.st, plan.assign).late }, sc1 = plan.sc || FL.stormcast(plan.st, plan.assign, runs, 13);
+    e2.score = FL.fairnessScore(st2, FL.simulate(st2, a2));
+    const moved = S.tasks.filter(t => plan.assign[t.id] && a2[t.id] && plan.assign[t.id] !== a2[t.id]);
+    const when = whole ? 'for the whole project' : 'on ' + listOf(days.map(d => dayWord(FL, S, d)));
+    let s = `If ${m.name} is out ${when}: fairness ${e1.score} → ${e2.score}, storm days ${sc1.stormDays} → ${sc2.stormDays}, late tasks ${e1.late} → ${e2.late}.`;
+    if (moved.length) s += `\nCrewcast would hand on ${listOf(moved.slice(0, 3).map(t => `${q(t.title)} to ${nameOf(S, a2[t.id])}`))}${moved.length > 3 ? ` and ${moved.length - 3} more` : ''}.`;
+    else s += '\nNobody else would need to pick anything up.';
+    s += `\nNothing has changed yet. Say "apply" to mark ${m.name} ${whole ? 'away' : 'busy ' + (days.length === 1 ? 'that day' : 'those days')}.`;
+    return { text: s, pending: { type: 'away', member: m.id, dates, whole } };
+  }
+  function applyPending(ctx) {
+    const p = ctx.pending;
+    if (!p) return { text: 'There is nothing waiting to apply.' };
+    const m = ctx.S.members.find(x => x.id === p.member);
+    if (!m) return { text: 'That teammate is no longer in the plan.', clearPending: true };
+    return { text: p.whole ? `Marked ${m.name} away. Their tasks go to the rest of the crew.` : `Marked ${m.name} busy on ${plural(p.dates.length, 'day')}. The plan works around it.`, act: p, clearPending: true };
+  }
+  function examples(ctx) {
+    const { S, plan, FL } = ctx;
+    const out = ['Who is overloaded this week?'];
+    if (plan && S.tasks.length && S.members.length) {
+      const ex = plan.experts ? Object.values(plan.experts)[0] : null;
+      if (ex) { const t = S.tasks.find(x => x.id === ex.task); if (t) out.push(`Why didn't ${ex.expertName} get ${shortTitle(t)}?`); }
+      const busy = S.members.filter(m => !m.away).sort((a, b) => (plan.sim.members[b.id] ? plan.sim.members[b.id].util : 0) - (plan.sim.members[a.id] ? plan.sim.members[a.id].util : 0));
+      if (busy[0]) {
+        const d = (() => { for (let k = 1; k <= 6; k++) { const g = FL.parseYmd(FL.addDays(S.start, k)).getDay(); if (g >= 1 && g <= 5) return DOW[g]; } return 'friday'; })();
+        out.push(`What if ${busy[0].name} is out ${d[0].toUpperCase() + d.slice(1)}?`);
+      }
+      const light = busy[busy.length - 1], heavyTask = busy[0] && S.tasks.find(t => ownerOf(plan, t.id) === busy[0].id && left(t) > 0 && !t.lock);
+      if (light && heavyTask && light.id !== busy[0].id) out.push(`Give ${shortTitle(heavyTask)} to ${light.name}`);
+    }
+    out.push('How are we doing?');
+    return out;
+  }
+  function helpText(ctx) {
+    return 'I read the plan on this page, answer from the same engine, and can change it for you. Every change has Undo. Try:\n' + examples(ctx).map(e => '• ' + e).join('\n') + '\nI run on your device with simple language rules, not an AI service, so nothing you type leaves the browser.';
+  }
+
+  const core = { intentOf, answer, findMembers, findTasks, dayIndex, examples };
+
+  // ---------- the chat panel ----------
+  function mountUI() {
+    const app = root.CrewcastApp; if (!app || !app.internal || !root.document) return;
+    const I = app.internal, $ = id => document.getElementById(id);
+    const ctx = () => ({ S: I.S, plan: I.plan, FL: I.FL, pending });
+    let pending = null, open = false, busy = false;
+
+    const fab = document.createElement('button');
+    fab.type = 'button'; fab.id = 'ask-fab'; fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-controls', 'ask');
+    fab.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 17.5h11a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6 10.6 3.5 3.5 0 0 0 5 17.5Z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 20.5l2-3h4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Ask Crewcast</span>';
+    const panel = document.createElement('section');
+    panel.id = 'ask'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Ask Crewcast');
+    panel.innerHTML = '<header><div><b>Ask Crewcast</b><small>Reads and changes your plan. Runs on this device.</small></div><button type="button" class="ask-x" aria-label="Close">×</button></header><ol id="ask-log" aria-live="polite"></ol><div id="ask-chips" class="ask-chips"></div><form id="ask-form" autocomplete="off"><input id="ask-in" type="text" maxlength="200" placeholder="Who is overloaded this week?" aria-label="Ask about your plan" enterkeyhint="send"><button type="submit" aria-label="Send">Ask</button></form>';
+    document.body.append(fab, panel);
+    const log = $('ask-log'), input = $('ask-in'), chips = $('ask-chips');
+
+    const add = (who, text) => {
+      const li = document.createElement('li'); li.className = who;
+      const lines = String(text).split('\n');
+      lines.forEach((ln, i) => { const p = document.createElement(ln.startsWith('• ') ? 'span' : 'p'); if (ln.startsWith('• ')) p.className = 'bul'; p.textContent = ln.replace(/^• /, ''); li.append(p); });
+      log.append(li); log.scrollTop = log.scrollHeight; return li;
+    };
+    const renderChips = () => {
+      const c = ctx(), ex = pending ? ['Apply', 'No, leave it'] : examples(c).slice(0, 4);
+      chips.innerHTML = '';
+      for (const e of ex) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = e; b.addEventListener('click', () => send(e === 'Apply' ? 'apply' : e === 'No, leave it' ? 'no' : e)); chips.append(b); }
+    };
+    const waitPlan = before => new Promise(res => {
+      const t0 = Date.now();
+      const tick = () => { const b = $('busy'); if ((I.plan !== before && (!b || b.hidden)) || Date.now() - t0 > 6000) res(I.plan); else setTimeout(tick, 80); };
+      setTimeout(tick, 120);
+    });
+    async function run(act) {
+      const S = I.S, before = I.plan, b0 = { score: before.score, storms: before.sc ? before.sc.stormDays : 0, late: I.FL.evalPlan(before.st, before.assign).late };
+      if (act.type === 'undo' || act.type === 'redo') { const btn = $(act.type); if (btn && !btn.disabled) btn.click(); else return 'There is nothing to ' + act.type + '.'; }
+      else if (act.type === 'clear') { I.clearAll(); return ''; }
+      else if (act.type === 'move') { I.moveTask(act.task, act.to); }
+      else if (act.type === 'away') {
+        const m = S.members.find(x => x.id === act.member); if (!m) return '';
+        if (act.whole) m.away = true; else m.off = [...new Set([...(m.off || []), ...act.dates])].sort();
+        I.changed(true);
+        I.toast(act.whole ? `Marked ${m.name} away.` : `Marked ${m.name} busy on ${plural(act.dates.length, 'day')}.`);
+      }
+      const after = await waitPlan(before);
+      if (!after || after === before) return '';
+      const a = { score: after.score, storms: after.sc ? after.sc.stormDays : 0, late: I.FL.evalPlan(after.st, after.assign).late };
+      const bits = [];
+      if (a.score !== b0.score) bits.push(`fairness ${b0.score} → ${a.score}`);
+      if (a.storms !== b0.storms) bits.push(`storm days ${b0.storms} → ${a.storms}`);
+      if (a.late !== b0.late) bits.push(`late tasks ${b0.late} → ${a.late}`);
+      return bits.length ? 'Done: ' + bits.join(', ') + '.' + (act.type === 'undo' || act.type === 'redo' ? '' : ' Say "undo" to put it back.') : (act.type === 'undo' ? 'Done.' : 'Done. The forecast did not change.');
+    }
+    async function send(text) {
+      text = String(text || '').trim(); if (!text || busy) return;
+      add('me', text); input.value = '';
+      busy = true; panel.classList.add('thinking');
+      try {
+        const r = answer(text, ctx());
+        if (r.clearPending) pending = null;
+        if (r.pending) pending = r.pending;
+        if (r.text) add('bot', r.text);
+        if (r.focus && I.focusStorm) { try { I.focusStorm(r.focus.m, r.focus.d); } catch (e) { /* the forecast may be hidden in this mode */ } }
+        if (r.act) { const note = await run(r.act); if (note) add('bot', note); }
+      } catch (e) { add('bot', 'Something went wrong reading the plan. Nothing was changed.'); console.error(e); }
+      busy = false; panel.classList.remove('thinking'); renderChips();
+    }
+    const show = on => {
+      open = on; panel.hidden = !on; fab.setAttribute('aria-expanded', String(on)); fab.classList.toggle('on', on);
+      if (on) { if (!log.children.length) add('bot', 'Hi. Ask me about your plan, or tell me to change it. ' + (I.plan ? summaryLine(ctx()) : '')); renderChips(); setTimeout(() => input.focus(), 30); }
+      else fab.focus();
+    };
+    fab.addEventListener('click', () => show(!open));
+    panel.querySelector('.ask-x').addEventListener('click', () => show(false));
+    $('ask-form').addEventListener('submit', e => { e.preventDefault(); send(input.value); });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false); } });
+    root.CrewcastChat.open = q => { show(true); if (q) send(q); };
+  }
+
+  root.CrewcastChat = core;
+  if (typeof module !== 'undefined' && module.exports) module.exports = core;
+  else if (root.document) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountUI); else mountUI(); }
+})(typeof self !== 'undefined' ? self : this);

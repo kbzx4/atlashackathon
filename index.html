@@ -996,6 +996,35 @@ nav button,nav .btn{white-space:nowrap}
 
 /* phone type scale */
 @media(max-width:640px){button,.btn{font-size:16.5px}nav .links a{font-size:16.5px}.kicker{font-size:15px}.hero .proof div{font-size:15px}.hero .proof b em{font-size:16px}.hc-head b{font-size:16.5px}.hc-head span{font-size:14px}.badge{font-size:14px}.fc .who{font-size:16px}.fc .dh{font-size:11.5px}.fc .dh b{font-size:14px}.tile small{font-size:11px}.eyebrow{font-size:15px}.tabs button{font-size:16px}.tabs .n{font-size:13px}label{font-size:15px}label.check{font-size:16px}.av{font-size:15px}.sname em{font-size:14px}.ssub{font-size:15px}.lab{font-size:15px}button.skill{font-size:15.5px}button.chip{font-size:15px}.hint{font-size:15px}#note{font-size:16px}.samples button{font-size:16px}.samples button small{font-size:14px}.ring small{font-size:12px}.kpi span{font-size:14px}#compare{font-size:15.5px}.views button{font-size:16px}.legend{font-size:14px}#storm .why{font-size:16px}#storm .fix p{font-size:16px}#flags li{font-size:16.5px}.lname{font-size:16px}.lval{font-size:15px}.ltasks{font-size:14px}.tchip em{font-size:13.5px}.tchip .pinm{font-size:9px}.tpick .tph{font-size:14.5px}.tpick button{font-size:16px}.tpick button em{font-size:14px}table{font-size:16px}th{font-size:14px}ul.ticks li{font-size:16px}td.why{font-size:15px}.pin{font-size:13px}.tl{font-size:13px}.tl .gname{font-size:14px}.todo ul{font-size:16px}#coach-out{font-size:16.5px}#bench h4{font-size:16px}#bench .lname{font-size:15px}.pe-or{font-size:15.5px}#copy-box textarea{font-size:16px}.how .try{font-size:15px}.how p{font-size:16.5px}.stat p{font-size:16.5px}.stat .vs{font-size:15px}footer{font-size:15px}#toast{font-size:16.5px}.sl-top output{font-size:16px}.sl-top output small{font-size:14px}.sl-ends{font-size:13px}.seg button{font-size:15px}.seg button .ct{font-size:13px}.seg.small button{font-size:14.5px}.modes .mh b{font-size:16px}#mode-note{font-size:15px}.tools button{font-size:15px}button.clearall{font-size:16px}.banner p{font-size:16.5px}#help dl{font-size:16px}.btip{font-size:14.5px}.btip b{font-size:15px}.burn .key{font-size:14px}.authnav{font-size:16px}.tb-text{font-size:16px}.tb-text span{font-size:15px}.teambar button{font-size:16px}.tb-err{font-size:15px}button.small{font-size:15px}.seg.roles button{font-size:16.5px}.rbadge{font-size:13px}.rolev h4{font-size:17px}.rolev .count{font-size:14px}.rolev .av,#experts .av{font-size:14px}.chipst{font-size:14px}.when{font-size:13.5px}.mk span{font-size:14px}.mring b{font-size:16.5px}.pcard header b{font-size:17px}.pmeta{font-size:14.5px}.pnext{font-size:15px}.attn li{font-size:16px}.feed{font-size:15.5px}.countdown{font-size:16px}.weekwrap .hint{font-size:13.5px}.wday{font-size:12px}.wday b{font-size:12.5px}.mt-top b{font-size:17px}.pending{font-size:15px}.note{font-size:15px}.noteadd input{font-size:15.5px}.board>li{font-size:15.5px}.xh b{font-size:16.5px}.xcheck li p{font-size:15.5px}.xwho{font-size:15px}.xwho .av{font-size:12px}td.why .xnot{font-size:14px}.kbtn{font-size:15.5px}#cmdk-list li[role=option]{font-size:16.5px}#cmdk-list .ckg{font-size:13.5px}.ckfoot{font-size:14px}.tcard p{font-size:16px}.tstep{font-size:14px}.calnav b{font-size:16.5px}.cagenda .ahead{font-size:16px}.cdow{font-size:13px}.cday{font-size:13px}.cnum{font-size:17px}.cnum small{font-size:12px}.chrs{font-size:13px}.cbolt{font-size:15px}.chip{font-size:13.5px}.more{font-size:13px}.swamp{font-size:15.5px}.pcheck{font-size:14.5px}.tlist li{font-size:16px}.focus b{font-size:16.5px}.ctable{font-size:15.5px}.ctable th{font-size:14px}button.season{font-size:15px}.tchip{font-size:14.5px}input,select,textarea{font-size:16px}button.season .se-t{font-size:14px}}
+
+/* ask crewcast: a chat that reads and changes the plan */
+#ask-fab{position:fixed;right:18px;bottom:18px;z-index:50;display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);border:1.5px solid var(--ink);border-radius:999px;padding:11px 18px 11px 14px;font-weight:650;box-shadow:4px 4px 0 var(--acc);transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .2s}
+#ask-fab:hover{transform:translate(-2px,-2px) rotate(-2deg);box-shadow:6px 6px 0 var(--acc)}
+#ask-fab.on{transform:rotate(0);box-shadow:2px 2px 0 var(--acc)}
+#ask{position:fixed;right:18px;bottom:78px;z-index:51;width:min(400px,calc(100vw - 24px));max-height:min(620px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:10px;box-shadow:6px 6px 0 var(--hard);animation:askin .3s cubic-bezier(.3,1.4,.5,1) both;overflow:hidden}
+#ask[hidden]{display:none}
+@keyframes askin{from{opacity:0;transform:translateY(16px) rotate(1.5deg)}to{opacity:1;transform:none}}
+#ask header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px 12px;border-bottom:3px double var(--ink);background:color-mix(in srgb,var(--sun) 12%,var(--card))}
+#ask header b{font-family:var(--f-display);font-size:19px;display:block}
+#ask header small{font-family:var(--f-mono);font-size:11.5px;color:var(--mute);letter-spacing:.02em}
+#ask .ask-x{background:none;border:0;box-shadow:none;font-size:24px;line-height:1;padding:2px 8px;color:var(--ink)}
+#ask-log{list-style:none;margin:0;padding:14px 14px 6px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:120px}
+#ask-log li{max-width:88%;padding:9px 12px;border-radius:8px;font-size:14.5px;line-height:1.45;animation:askin .25s both}
+#ask-log li p{margin:0}#ask-log li p+p,#ask-log li p+.bul,#ask-log li .bul+p{margin-top:6px}
+#ask-log li .bul{display:block;padding-left:14px;position:relative;margin-top:3px}
+#ask-log li .bul::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+#ask-log li.bot{align-self:flex-start;background:var(--card2);border:1.5px solid var(--line2);border-top-left-radius:2px}
+#ask-log li.me{align-self:flex-end;background:var(--ink);color:var(--paper);border-top-right-radius:2px}
+#ask.thinking #ask-log::after{content:"···";align-self:flex-start;font-family:var(--f-mono);color:var(--mute);letter-spacing:.2em;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.ask-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 10px}
+.ask-chips .chip{font-size:12.5px;padding:5px 10px;border:1.5px solid var(--line2);border-radius:999px;background:var(--card);color:var(--ink);text-align:left}
+#ask-form{display:flex;gap:8px;padding:10px 12px 12px;border-top:1.5px solid var(--line)}
+#ask-form input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:7px;background:var(--paper);color:var(--ink)}
+#ask-form button{background:var(--acc);color:#fff;border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:7px;padding:0 16px;font-weight:650}
+@media(max-width:640px){#ask-fab{right:12px;bottom:12px;padding:12px 16px 12px 13px}#ask{right:0;left:0;bottom:0;width:100%;max-height:82vh;border-radius:14px 14px 0 0;border-width:1.5px 0 0;box-shadow:0 -8px 30px rgb(0 0 0 / .25)}#ask-log li{font-size:16px;max-width:92%}#ask header b{font-size:21px}#ask header small{font-size:13px}.ask-chips .chip{font-size:14.5px;padding:7px 12px}.hc-head{flex-wrap:wrap}.hc-head .badge{font-size:12px;white-space:normal}}
+@media(prefers-reduced-motion:reduce){#ask,#ask-log li,#ask-fab{animation:none;transition:none}}
+@media print{#ask,#ask-fab{display:none}}
 </style>
 
 <script>try{if(localStorage.getItem("crewcast-theme")!=="dark")document.documentElement.classList.add("light")}catch(e){document.documentElement.classList.add("light")}</script>
@@ -1246,6 +1275,7 @@ nav button,nav .btn{white-space:nowrap}
 <script src="motion.js?v=13"></script>
 <script src="extras.js?v=13"></script>
 <script src="seasons.js?v=13"></script>
+<script src="chat.js?v=13"></script>
 <script src="firebase-config.js"></script>
 <script src="sync-core.js?v=13"></script>
 <script src="sync-ui.js?v=13"></script>
