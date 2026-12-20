@@ -266,12 +266,14 @@
     // Today's sessions, and a focus timer that logs the time when you stop.
     const KF = 'crewcast-focus';
     let focus = (() => { try { const f = JSON.parse(get(KF) || 'null'); return f && f.task && f.start ? f : null; } catch (e) { return null; } })();
-    const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
+    const FOCUS_MAX = 4 * 3600000; // a session longer than this was most likely left running
     function todayBox(mine, td) {
       const p = P(), items = [];
       for (const t of mine) for (const [d, h] of p.sim.alloc[t.id] || []) if (d === td) items.push({ t, h });
+      if (focus && focus.who === me && (!mine.some(t => t.id === focus.task) || Date.now() - focus.start > 3 * FOCUS_MAX)) { focus = null; put(KF, ''); } // the task moved on, or the timer is from another day
       const run = focus && focus.who === me ? S().tasks.find(t => t.id === focus.task) : null;
-      const timer = run ? `<div class="focus" id="focus-box" style="--goal:${Math.max(0.25, focus.goal || 1)}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ftrack"/><circle cx="22" cy="22" r="19" class="fprog" id="focus-ring" pathLength="100"/></svg><div><span class="lab" style="margin:0">Focusing on</span><b>${esc(run.title)}</b></div><output id="focus-time" aria-live="off">${mmss(Date.now() - focus.start)}</output><button type="button" class="small" data-focusstop="1">Stop and log it</button><button type="button" class="small ghost" data-focuscancel="1">Cancel</button></div>` : '';
+      const timer = run ? `<div class="focus" id="focus-box" style="--goal:${Math.max(0.25, focus.goal || 1)}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ftrack"/><circle cx="22" cy="22" r="19" class="fprog" id="focus-ring" pathLength="100"/></svg><div><span class="lab" style="margin:0">${Date.now() - focus.start > FOCUS_MAX ? 'Still going? This timer has run a long time. Focusing on' : 'Focusing on'}</span><b>${esc(run.title)}</b></div><output id="focus-time" aria-live="off">${mmss(Date.now() - focus.start)}</output><button type="button" class="small" data-focusstop="1">Stop and log it</button><button type="button" class="small ghost" data-focuscancel="1">Cancel</button></div>` : '';
       const list = items.length ? items.map(x => `<li class="${I.statusOf(x.t) === 'done' ? 'did' : ''}"><span class="tdot" style="--mc:${colorOf(me)}"></span><span class="ttl">${esc(x.t.title)}</span><b>${fmtH(x.h)}</b>${I.statusOf(x.t) === 'done' ? '<span class="dim">done</span>' : `<button type="button" class="small ghost" data-focusgo="${esc(x.t.id)}" data-goal="${x.h}"${run ? ' disabled' : ''}>Start a focus timer</button><button type="button" class="small" data-logday="${esc(x.t.id)}" data-h="${x.h}">Done for today</button>`}</li>`).join('')
         : '<li class="dim">Nothing planned for you today. Enjoy it.</li>';
       return `<section class="todaybox"><div class="mh"><h4>Today</h4><span class="hint">${esc(I.fmtDay(td))}</span></div>${timer}<ul class="tlist">${list}</ul></section>`;
@@ -375,7 +377,7 @@
       if (fg) { focus = { task: fg.dataset.focusgo, who: me, start: Date.now(), goal: Number(fg.dataset.goal) || 1 }; put(KF, JSON.stringify(focus)); render(); return; }
       if (e.target.closest('[data-focuscancel]')) { focus = null; put(KF, ''); render(); return; }
       if (e.target.closest('[data-focusstop]') && focus) {
-        const t = S().tasks.find(x => x.id === focus.task), hrs = Math.max(0.25, Math.round((Date.now() - focus.start) / 900000) / 4);
+        const t = S().tasks.find(x => x.id === focus.task), hrs = Math.max(0.25, Math.round(Math.min(FOCUS_MAX, Date.now() - focus.start) / 900000) / 4);
         focus = null; put(KF, '');
         if (t) { const was = Number(t.done) || 0; t.done = Math.min(Number(t.hours) || 0, was + hrs); const mins = Math.round((t.done - was) * 60), dur = mins >= 60 ? fmtH(t.done - was) : mins + ' min'; log(nameOf(me), `focused for ${dur} on "${t.title}"`); I.changed(false); I.toast(`Logged ${dur} on "${t.title}". ${I.donePct(t)}% done.`, () => { t.done = was; I.changed(true); }); if (I.statusOf(t) === 'done') I.burst(); }
         render(); return;
