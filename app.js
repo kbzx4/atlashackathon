@@ -395,6 +395,7 @@
     $('k-storms').textContent = sc ? sc.stormDays : 0;
     $('k-odds').textContent = risk ? Math.round(risk.project * 100) + '%' : '–';
     $('k-late').textContent = late;
+    $('k-late').parentNode.classList.toggle('zero', late === 0); $('k-storms').parentNode.classList.toggle('zero', !sc || sc.stormDays === 0);
     $('score-note').textContent = !ready ? 'Add your crew and tasks to see the forecast.' : sc.stormDays === 0 && plan.score >= 85 ? 'Fair split, clear skies ahead.' : sc.stormDays === 0 ? 'No storms, but the work is not shared evenly.' : `Fair split, with ${sc.stormDays} storm ${sc.stormDays === 1 ? 'day' : 'days'} to clear.`;
     $('compare').textContent = ready ? `Giving each task to whoever is best at it would score ${plan.base.score}, with ${plan.base.storms} storm ${plan.base.storms === 1 ? 'day' : 'days'} and ${plan.base.late} late ${plan.base.late === 1 ? 'task' : 'tasks'}.` : '';
 
@@ -556,18 +557,53 @@
     box.hidden = false;
     if (c.storm >= 0.2) { const sd = sel.d; setTimeout(() => { if (sel && sel.d === sd) findFix(m, sd); }, 30); }
   }
-  function findFix(m, d) {
+  // Judge every fix on the plan the app would really show next: lock the task, re-plan, then forecast it.
+  let fixTok = 0;
+  async function findFix(m, d) {
     if (!plan || !sel || sel.m !== m.id || sel.d !== d) return;
-    const fx = FL.clearStorm(plan.st, plan.assign, m.id, d, 100);
+    const tok = ++fixTok, still = () => tok === fixTok && plan && sel && sel.m === m.id && sel.d === d;
+    const base = engineState(), size = S.tasks.length * S.members.filter(x => !x.away).length, runs = size > 900 ? 120 : size > 300 ? 200 : 300;
+    const cur = { storms: plan.sc.stormDays, late: FL.evalPlan(plan.st, plan.assign).late, cell: plan.sc.people[m.id][d].storm };
+    const outcome = (task, to, n) => {
+      const st = { ...base, tasks: base.tasks.map(t => t.id === task ? { ...t, lock: to } : t) };
+      const a = FL.optimize(st, { budgetMs: 300 }).assign, sc = FL.stormcast(st, a, n, 13), e = FL.evalPlan(st, a);
+      const heat = Object.values(sc.people).reduce((x, arr) => x + arr.reduce((y, c) => y + c.storm, 0), 0);
+      return { storms: sc.stormDays, late: e.late, heat, cell: sc.people[m.id][d] ? sc.people[m.id][d].storm : 0 };
+    };
+    const tries = [];
+    for (const t of base.tasks) {
+      if (t.lock || plan.assign[t.id] !== m.id || (Number(t.hours) || 0) - (Number(t.done) || 0) <= 0) continue;
+      const due = FL.daysBetween(S.start, t.due);
+      if (due < d - 1) continue;
+      for (const o of S.members) if (!o.away && o.id !== m.id) tries.push({ task: t.id, to: o.id, near: Math.abs(due - d) });
+    }
+    tries.sort((x, y) => x.near - y.near);
+    const quick = [], t0 = Date.now();
+    for (let i = 0; i < tries.length; i++) {
+      if (!still()) return;
+      if (i % 3 === 0) await tick();
+      if (Date.now() - t0 > 4000 && quick.length) break;
+      const o = outcome(tries[i].task, tries[i].to, 60);
+      if (o.late <= cur.late && o.cell < cur.cell - 0.1) quick.push({ fx: tries[i], o });
+    }
+    quick.sort((x, y) => x.o.storms - y.o.storms || x.o.heat - y.o.heat);
+    let best = null;
+    for (const q of quick.slice(0, 4)) {
+      await tick(); if (!still()) return;
+      const o = outcome(q.fx.task, q.fx.to, runs);
+      // only offer a fix that clears this storm without adding storm days or late tasks anywhere else
+      if (o.late <= cur.late && o.storms < cur.storms && o.cell < 0.5 && (!best || o.storms < best.o.storms || (o.storms === best.o.storms && o.heat < best.o.heat))) best = { fx: q.fx, o };
+    }
+    if (!still()) return;
     const el = $('fix'); if (!el) return;
-    if (!fx) { el.innerHTML = `<p>No single task move clears this one. Try more free hours for ${esc(m.name)}, a later deadline, or a smaller task.</p>`; return; }
-    const t = S.tasks.find(x => x.id === fx.task);
-    el.innerHTML = `<p>Move <b>"${esc(t.title)}"</b> from ${esc(m.name)} to <b style="color:${colorOf(fx.to)}">${esc(nameOf(fx.to))}</b>. Storm chance ${Math.round(plan.sc.people[m.id][d].storm * 100)}% → ${Math.round(fx.after * 100)}%.</p><button type="button" id="fix-go">Move it</button>`;
+    if (!best) { el.innerHTML = `<p>No single task move clears this one without causing a storm somewhere else. Try more free hours for ${esc(m.name)}, a later deadline, or a smaller task.</p>`; return; }
+    const t = S.tasks.find(x => x.id === best.fx.task);
+    el.innerHTML = `<p>Move <b>"${esc(t.title)}"</b> from ${esc(m.name)} to <b style="color:${colorOf(best.fx.to)}">${esc(nameOf(best.fx.to))}</b>. Storm chance ${Math.round(cur.cell * 100)}% → ${Math.round(best.o.cell * 100)}%, storm days ${cur.storms} → ${best.o.storms}.</p><button type="button" id="fix-go">Move it</button>`;
     $('fix-go').addEventListener('click', () => {
       const prevLock = t.lock;
-      t.lock = fx.to; sel = null;
+      t.lock = best.fx.to; sel = null;
       changed(true);
-      toast(`Moved "${t.title}" to ${nameOf(fx.to)} and fixed it there.`, () => { t.lock = prevLock || ''; changed(true); });
+      toast(`Moved "${t.title}" to ${nameOf(best.fx.to)}.`, () => { t.lock = prevLock || ''; changed(true); });
     });
   }
 

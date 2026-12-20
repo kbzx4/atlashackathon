@@ -472,7 +472,8 @@
       const iso = lower.match(/(\d{4})-(\d{2})-(\d{2})/);
       const dm = lower.match(/\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/);
       const inDays = lower.match(/\bin\s+(\d+)\s+days?\b/);
-      const dayName = DOW.find(d => new RegExp('\\b(by|on|before|till|until|due)?\\s*' + d.slice(0, 3) + '[a-z]*\\b').test(lower));
+      const dayRe = d => new RegExp('\\b(?:(?:by|on|before|till|until|due)\\s+)?' + d.slice(0, 3) + '(?:' + d.slice(3) + ')?\\b', 'i');
+      const dayName = DOW.find(d => dayRe(d).test(lower));
       if (iso) due = iso[0];
       else if (dm) { const sd = parseYmd(start); let y = sd.getFullYear(); const cand = new Date(y, MONTHS.indexOf(dm[2]), Number(dm[1])); if (cand < sd) cand.setFullYear(y + 1); due = ymd(cand); }
       else if (/\btomorrow\b/.test(lower)) due = addDays(start, 1);
@@ -480,8 +481,15 @@
       else if (inDays) due = addDays(start, Number(inDays[1]));
       else if (/\bnext week\b/.test(lower)) due = addDays(start, 7);
       else if (dayName) { const target = DOW.indexOf(dayName); let d = 1; while (d <= 7 && parseYmd(addDays(start, d)).getDay() !== target) d++; due = addDays(start, d); }
+      const cut = [iso && iso[0], dm && dm[0]].filter(Boolean);
+      if (iso || dm) cut.forEach(c => { rest = rest.replace(new RegExp('\\b(?:(?:by|on|before|till|until|due)\\s+)?' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' '); });
+      else if (/\btomorrow\b|\btoday\b|\btonight\b/i.test(rest)) rest = rest.replace(/\b(?:(?:by|on|before|till|until|due)\s+)?(tomorrow|today|tonight)\b/i, ' ');
+      else if (inDays) rest = rest.replace(/\b(?:(?:due|done)\s+)?in\s+\d+\s+days?\b/i, ' ');
+      else if (/\bnext week\b/i.test(rest)) rest = rest.replace(/\b(?:(?:by|before|due)\s+)?next week\b/i, ' ');
+      else if (dayName) rest = rest.replace(dayRe(dayName), ' ');
+      rest = rest.replace(/\s*,(\s*,)+/g, ',').replace(/^[\s,;:–-]+/, '');
       const title = rest.replace(/\((research|writing|design|coding|data|presenting|building)\)/i, '')
-        .replace(/\b(by|on|before|till|until|due)\s+(\w+\s*){0,2}$/i, '').replace(/\s{2,}/g, ' ').replace(/[,–-]\s*$/, '').trim();
+        .replace(/\b(by|on|before|till|until|due)\s+(\w+\s*){0,2}$/i, '').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').replace(/[\s,;:–-]+$/, '').trim();
       const sk = guessSkill(line);
       out.push({ title: (title || line).slice(0, 60), skill: sk, hours: hours || TYPICAL[sk] || 2, due: due || deadline || addDays(start, 7), after: [], guessed: { hours: !hours, due: !due } });
     });

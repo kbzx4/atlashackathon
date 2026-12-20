@@ -26,7 +26,7 @@ const txt = id => $(id).textContent.trim();
   ok(before >= 1, 'sample has a storm to fix');
   // storm drawer and fix
   const st = d.querySelector('#fc .tile.storm'); ok(!!st, 'storm tile');
-  if (st) { st.click(); await wait(700); ok(/Move/.test(txt('storm')), 'drawer offers a move'); const go = $('fix-go'); ok(!!go, 'fix button');
+  if (st) { st.click(); for (let i = 0; i < 60 && !$('fix-go') && !/No single/.test(txt('storm')); i++) await wait(150); ok(/Move/.test(txt('storm')), 'drawer offers a move ' + txt('storm')); ok(/storm days \d+ → \d+/.test(txt('storm')), 'drawer shows the storm days it saves'); const go = $('fix-go'); ok(!!go, 'fix button');
     if (go) { go.click(); await wait(900); ok(+txt('k-storms') < before, 'storms drop after fix ' + txt('k-storms')); ok(/storm days/.test(txt('toast-msg')), 'toast ' + txt('toast-msg')); ok($('storm').hidden, 'storm drawer closes after the fix'); ok(!$('toast-undo').hidden, 'undo offered');
       $('toast-undo').click(); await wait(900); ok(+txt('k-storms') === before, 'undo restores storms'); } }
   // views

@@ -881,6 +881,7 @@ button.chip:hover{box-shadow:none;transform:rotate(-2deg)}
 .badge{background:var(--storm);color:#fff;border-color:var(--ink)}
 .badge.calm{background:var(--ok);color:#fff;border-color:var(--ink)}
 span.odds{font-family:var(--f-mono);border-radius:5px}
+.kpi.odds{font-family:inherit;font-weight:inherit}.kpi.zero b{color:var(--t-ok)}html.light .kpi.zero b{color:var(--ok)}.kpi.odds span{font-family:var(--f-body,inherit);font-weight:400}
 .pin{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em}
 kbd{font-family:var(--f-mono);border:1.5px solid var(--line2);border-bottom-width:3px;border-radius:5px;background:var(--card)}
 
@@ -935,7 +936,7 @@ kbd{font-family:var(--f-mono);border:1.5px solid var(--line2);border-bottom-widt
 @keyframes bump2{40%{transform:scale(1.18) rotate(-3deg)}}
 
 /* night edition tweaks */
-html:not(.light) button,html:not(.light) .btn{background:var(--ink);color:var(--paper)}
+:where(html:not(.light) button,html:not(.light) .btn){background:var(--ink);color:var(--paper)}
 html:not(.light) .isobars{opacity:.1}
 html:not(.light) .tspot{box-shadow:0 0 0 9999px rgb(0 0 0 / .65),0 0 0 3px var(--acc)}
 
@@ -1234,17 +1235,17 @@ nav button,nav .btn{white-space:nowrap}
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;<span id="pill-sw">storms</span> ↓</button>
 
-<script src="skill_model.js?v=11"></script>
-<script src="engine.js?v=11"></script>
-<script src="templates.js?v=11"></script>
-<script src="app.js?v=11"></script>
-<script src="modes.js?v=11"></script>
-<script src="motion.js?v=11"></script>
-<script src="extras.js?v=11"></script>
-<script src="seasons.js?v=11"></script>
+<script src="skill_model.js?v=12"></script>
+<script src="engine.js?v=12"></script>
+<script src="templates.js?v=12"></script>
+<script src="app.js?v=12"></script>
+<script src="modes.js?v=12"></script>
+<script src="motion.js?v=12"></script>
+<script src="extras.js?v=12"></script>
+<script src="seasons.js?v=12"></script>
 <script src="firebase-config.js"></script>
-<script src="sync-core.js?v=11"></script>
-<script src="sync-ui.js?v=11"></script>
-<script type="module" src="sync.js?v=11"></script>
+<script src="sync-core.js?v=12"></script>
+<script src="sync-ui.js?v=12"></script>
+<script type="module" src="sync.js?v=12"></script>
 </body>
 </html>

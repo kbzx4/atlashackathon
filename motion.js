@@ -69,7 +69,7 @@
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
     const t0 = performance.now(), dur = 500, suf = el.textContent.replace(/^[\d.\-]+/, '');
     el.dataset.counting = '1'; const tok = el._cnt = (el._cnt || 0) + 1;
-    const step = now => { if (el._cnt !== tok) return; const p = Math.min(1, (now - t0) / dur), v = from + (to - from) * (1 - Math.pow(1 - p, 3)); el.textContent = el._last = Math.round(v) + suf; if (p < 1) requestAnimationFrame(step); else { el.textContent = el._last = to + suf; delete el.dataset.counting; } };
+    const step = now => { if (el._cnt !== tok) return; const p = Math.max(0, Math.min(1, (now - t0) / dur)), v = from + (to - from) * (1 - Math.pow(1 - p, 3)); el.textContent = el._last = Math.round(v) + suf; if (p < 1) requestAnimationFrame(step); else { el.textContent = el._last = to + suf; delete el.dataset.counting; } };
     requestAnimationFrame(step);
   }
   const wx = new Map();

@@ -15,6 +15,12 @@ ok(p[2].skill === 'coding' && p[2].hours === 6 && p[2].due === '2026-12-24', 'li
 ok(p[3].skill === 'presenting' && p[3].hours === 1 && p[3].due === '2026-12-20', 'line4 ' + JSON.stringify(p[3]));
 ok(p[4].skill === 'building' && p[4].guessed.hours && p[4].due === '2026-12-29', 'line5 ' + JSON.stringify(p[4]));
 ok(!/by Monday/i.test(p[0].title) && !/\(design\)/.test(p[0].title), 'title cleaned: ' + p[0].title);
+// titles keep no leftover dates or commas
+const p2 = FL.parseTaskText('write the report, 4 hours, 28 dec\nplan the wedding scene\nbuy sunscreen, 30 min, on sat\nrehearse pitch tomorrow', start, '2026-12-29');
+ok(p2[0].title === 'write the report' && p2[0].due === '2026-12-28', 'clean title ' + JSON.stringify(p2[0]));
+ok(p2[1].due === '2026-12-29' && p2[1].title === 'plan the wedding scene', 'wedding is not wednesday ' + JSON.stringify(p2[1]));
+ok(p2[2].title === 'buy sunscreen' && p2[2].hours === 0.5, 'sunscreen ' + JSON.stringify(p2[2]));
+ok(p2[3].title === 'rehearse pitch', 'tomorrow cut ' + p2[3].title);
 // days off
 const m = { id: 'a', name: 'A', weekday: 2, weekend: 4, off: ['2026-12-20'] };
 ok(FL.capacityOn(m, start, 1) === 0 && FL.capacityOn(m, start, 0) === 4, 'day off');
