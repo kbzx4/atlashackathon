@@ -1,62 +1,54 @@
-// The on-device AI model behind Ask Crewcast. It loads only when someone turns it on, runs
-// entirely in this browser (WebGPU when the device has it, otherwise the CPU), and answers from
-// a snapshot of the live plan, so the team's data never leaves the device.
+// The on-device AI behind Ask Crewcast. A small sentence-embedding model (all-MiniLM-L6-v2, 23 MB)
+// reads each question in any wording and matches it to what the planning engine can answer. It runs
+// in a background thread in this browser, so questions and the team's plan stay on the device.
 (function (root) {
   'use strict';
-  const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
-  const MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
-  const KEY = 'crewcast-ai';
-  const AI = { state: 'off', progress: 0, device: '', note: '', listeners: new Set() };
-  let gen = null, lib = null, loading = null, busy = Promise.resolve();
+  const MODEL = { id: 'Xenova/all-MiniLM-L6-v2', dtype: 'q8' };
+  const AI = { state: 'off', progress: 0, loaded: 0, total: 0, note: '', model: 'MiniLM', mb: 23, listeners: new Set() };
+  const here = (root.document && root.document.currentScript && root.document.currentScript.src) || '';
   const emit = () => AI.listeners.forEach(f => { try { f(AI); } catch (e) { /* a listener failing must not stop the model */ } });
   AI.on = f => { AI.listeners.add(f); f(AI); return () => AI.listeners.delete(f); };
-  AI.remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
-  async function pickDevice() {
-    try {
-      if (navigator.gpu) { const ad = await navigator.gpu.requestAdapter(); if (ad) return { device: 'webgpu', dtype: ad.features && ad.features.has('shader-f16') ? 'q4f16' : 'q4' }; }
-    } catch (e) { /* no WebGPU here */ }
-    return { device: 'wasm', dtype: 'q8' };
-  }
-  AI.load = function () {
-    if (gen) return Promise.resolve(true);
-    if (loading) return loading;
-    AI.state = 'loading'; AI.progress = 0; emit();
-    loading = (async () => {
-      try {
-        lib = lib || await import(LIB);
-        const files = {};
-        const progress_callback = p => {
-          if (p && p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } AI.progress = b ? a / b : 0; emit(); }
-        };
-        let pick = await pickDevice();
-        try { gen = await lib.pipeline('text-generation', MODEL, { device: pick.device, dtype: pick.dtype, progress_callback }); }
-        catch (e) { if (pick.device === 'wasm') throw e; pick = { device: 'wasm', dtype: 'q8' }; gen = await lib.pipeline('text-generation', MODEL, { device: 'wasm', dtype: 'q8', progress_callback }); }
-        AI.device = pick.device === 'webgpu' ? 'WebGPU' : 'CPU'; AI.state = 'ready'; AI.progress = 1;
-        try { localStorage.setItem(KEY, '1'); } catch (e) { /* storage may be blocked */ }
-        emit(); return true;
-      } catch (e) {
-        console.error(e); AI.state = 'failed'; AI.note = String(e && e.message || e).slice(0, 160); gen = null; loading = null; emit(); return false;
-      }
-    })();
-    return loading;
+
+  let worker = null, loading = null, seq = 0;
+  const waiting = new Map();
+  const fail = text => {
+    AI.state = 'failed'; AI.note = String(text || '').slice(0, 200); emit();
+    if (loading) loading.res(false); loading = null;
+    for (const w of waiting.values()) w.rej(new Error('The AI model stopped.')); waiting.clear();
+    try { if (worker) worker.terminate(); } catch (e) { /* already gone */ } worker = null;
   };
-  const SYSTEM = 'You are Ask Crewcast, the AI workload manager inside the Crewcast planner. You help a student project team balance work fairly and avoid overload. ' +
-    'Answer the question using only the facts about this team\'s live plan given below. Be specific: use the names, tasks, dates, hours and percentages from the facts. ' +
-    'Keep answers to 2 to 4 short sentences in plain English. If the facts do not answer the question, say what the plan does show. Never invent people, tasks or numbers. ' +
-    'When a change would help, suggest it as an exact command the user can tap, written like: give "Task title" to Name, or: what if Name is out Tuesday, or: clear the storms.';
-  // One question at a time; tokens stream to onToken as they are written.
-  AI.ask = function (question, facts, onToken) {
-    const run = async () => {
-      if (!gen) throw new Error('The AI model is not loaded.');
-      const messages = [{ role: 'system', content: SYSTEM + '\n\nFacts about the plan:\n' + facts }, { role: 'user', content: question }];
-      let text = '';
-      const streamer = new lib.TextStreamer(gen.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: t => { text += t; if (onToken) onToken(text); } });
-      const out = await gen(messages, { max_new_tokens: 180, do_sample: false, repetition_penalty: 1.08, streamer });
-      const g = out && out[0] && out[0].generated_text;
-      const final = Array.isArray(g) ? (g[g.length - 1] || {}).content || text : text;
-      return String(final).trim();
+  function start() {
+    worker = new Worker(new URL('ai-worker.js?v=15', here || root.location.href), { type: 'module' });
+    worker.onmessage = e => {
+      const m = e.data || {};
+      if (m.type === 'progress') { AI.loaded = m.loaded; AI.total = m.total; AI.progress = m.total ? m.loaded / m.total : 0; emit(); }
+      else if (m.type === 'ready') { AI.state = 'ready'; AI.progress = 1; emit(); if (loading) loading.res(true); loading = null; }
+      else if (m.type === 'failed') fail(m.text);
+      else if (m.type === 'scores' || m.type === 'error') {
+        const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id);
+        if (m.type === 'scores') w.res(m.scores); else w.rej(new Error(m.text));
+      }
     };
-    const p = busy.then(run, run); busy = p.catch(() => {}); return p;
+    worker.onerror = e => fail(e && e.message || 'The AI model could not start.');
+  }
+  // catalog: { kind: [example questions] } from the chat.
+  AI.load = function (catalog) {
+    if (AI.state === 'ready') return Promise.resolve(true);
+    if (loading) return loading.p;
+    AI.state = 'loading'; AI.progress = 0; AI.loaded = 0; AI.total = 0; AI.note = ''; emit();
+    let res; const p = new Promise(r => { res = r; }); loading = { p, res };
+    try { start(); worker.postMessage({ type: 'load', model: MODEL, catalog: catalog || {} }); }
+    catch (e) { fail(e && e.message || e); return Promise.resolve(false); }
+    return p;
+  };
+  // Resolves to [[kind, similarity], ...], best first.
+  AI.scores = function (text) {
+    if (AI.state !== 'ready' || !worker) return Promise.reject(new Error('The AI model is not loaded.'));
+    const id = ++seq;
+    return new Promise((res, rej) => {
+      waiting.set(id, { res, rej }); worker.postMessage({ type: 'scores', id, text });
+      setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); rej(new Error('The AI model took too long.')); } }, 8000);
+    });
   };
   root.CrewcastAI = AI;
 })(typeof self !== 'undefined' ? self : this);

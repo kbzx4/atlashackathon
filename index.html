@@ -298,6 +298,7 @@ tr.moved td{animation:flashrow 1.8s ease-out}
 .how.three{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
 @media(max-width:960px){.how.three{grid-template-columns:1fr}}
 .how.three .glass{cursor:pointer;transition:transform .25s,box-shadow .25s}.how.three .glass:hover{transform:translateY(-3px);box-shadow:0 22px 50px -20px rgb(var(--acc-rgb) / .45)}
+.privacy-head{margin-top:48px}.how.three.privacy .glass{cursor:default}.how.three.privacy .glass:hover{transform:none;box-shadow:var(--shadow)}
 .how .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgb(var(--acc-rgb) / .25),rgb(var(--storm-rgb) / .25));border:1px solid rgb(var(--fg-rgb) / calc(.12 * var(--fg-a)));margin-bottom:14px}
 .how .ic svg{width:24px;height:24px}
 .how .try{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;color:var(--cyan2);transition:transform .25s}.how.three .glass:hover .try{transform:translateX(4px)}
@@ -1249,7 +1250,7 @@ nav button,nav .btn{white-space:nowrap}
 </div></section>
 
 <section class="band" id="how"><div class="wrap">
-  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four AI engines, one assistant</h2></div><p class="muted">No account needed: all four engines run on your phone or laptop in well under a second, so your team&#39;s plan stays private and works offline. Ask Crewcast, the chat button in the corner, puts them behind plain questions. Sign in with Google only when you want to plan live with your crew.</p></div>
+  <div class="sechead"><div><span class="eyebrow">How it works</span><h2>Four AI engines, one assistant</h2></div><p class="muted">All four engines run on your phone or laptop in well under a second. Ask Crewcast, the chat button in the corner, puts them behind plain questions, and a small on-device language model reads those questions in any wording.</p></div>
   <div class="how">
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></div><h3>Fair split</h3><p>A greedy start, then hundreds of task moves and swaps, scored on lateness, skill fit and how evenly the load is spread.</p></div>
     <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Real days</h3><p>Each task is laid onto each person's free hours, school days and weekends, around exams, in the right order.</p></div>
@@ -1260,6 +1261,12 @@ nav button,nav .btn{white-space:nowrap}
     <a class="glass" href="#planner" data-gorole="plan" style="text-decoration:none;color:inherit"><h3>Planner</h3><p>One person sets up the crew and the tasks, picks a plan style and clears the storms.</p><span class="try">Try it <span aria-hidden="true">→</span></span></a>
     <a class="glass" href="#planner" data-gorole="manager" style="text-decoration:none;color:inherit"><h3>Manager mode</h3><p>Everyone's load and week at a glance, what needs you, a fairer move to make, and who did what so far.</p><span class="try">Try it <span aria-hidden="true">→</span></span></a>
     <a class="glass" href="#planner" data-gorole="crew" style="text-decoration:none;color:inherit"><h3>Crew mode</h3><p>Each teammate sees their own day, runs a focus timer, logs progress and asks for help or more time.</p><span class="try">Try it <span aria-hidden="true">→</span></span></a>
+  </div>
+  <div class="sechead privacy-head"><div><span class="eyebrow">Private by design</span><h2>Your team&#39;s plan stays yours</h2></div></div>
+  <div class="how three privacy">
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M10 17h4"/><path d="M9.5 9.5l2 2 3.5-4"/></svg></div><h3>Runs on your device</h3><p>The planner, the storm forecast and Ask Crewcast&#39;s AI all run in your browser. Your questions are never sent anywhere.</p></div>
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="11" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M13.5 19a4 4 0 0 1 7 0"/></svg></div><h3>Shared only with your crew</h3><p>Nothing about your team is uploaded unless you sign in to plan live together, and then the plan syncs only with the crew who join your team.</p></div>
+    <div class="glass"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/><path d="M3 3l18 18"/></svg></div><h3>Keeps working offline</h3><p>Once the page and the 23 MB AI model have loaded, planning and answers keep working with no connection.</p></div>
   </div>
 </div></section>
 
@@ -1282,19 +1289,19 @@ nav button,nav .btn{white-space:nowrap}
 <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 <button type="button" id="pill" aria-label="Jump to the forecast"><span id="pill-score">0</span>&nbsp;fair · <span id="pill-storms">0</span>&nbsp;<span id="pill-sw">storms</span> ↓</button>
 
-<script src="skill_model.js?v=14"></script>
-<script src="engine.js?v=14"></script>
-<script src="templates.js?v=14"></script>
-<script src="app.js?v=14"></script>
-<script src="modes.js?v=14"></script>
-<script src="motion.js?v=14"></script>
-<script src="extras.js?v=14"></script>
-<script src="seasons.js?v=14"></script>
-<script src="ai.js?v=14"></script>
-<script src="chat.js?v=14"></script>
+<script src="skill_model.js?v=15"></script>
+<script src="engine.js?v=15"></script>
+<script src="templates.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="modes.js?v=15"></script>
+<script src="motion.js?v=15"></script>
+<script src="extras.js?v=15"></script>
+<script src="seasons.js?v=15"></script>
+<script src="ai.js?v=15"></script>
+<script src="chat.js?v=15"></script>
 <script src="firebase-config.js"></script>
-<script src="sync-core.js?v=14"></script>
-<script src="sync-ui.js?v=14"></script>
-<script type="module" src="sync.js?v=14"></script>
+<script src="sync-core.js?v=15"></script>
+<script src="sync-ui.js?v=15"></script>
+<script type="module" src="sync.js?v=15"></script>
 </body>
 </html>

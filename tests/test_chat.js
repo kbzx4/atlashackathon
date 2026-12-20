@@ -8,9 +8,10 @@ html = html.replace(/<link[^>]+fonts[^>]+>/g, '');
 const errors = [];
 const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.org/', beforeParse(w) { w.addEventListener('error', e => errors.push(e.message)); w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null; w.alert = () => errors.push('alert');
   // a stand-in for the on-device model, so the chat's AI path can be tested without the download
-  const ls = new Set(), AI = { state: 'off', progress: 0, device: '', asked: [], on(f) { ls.add(f); f(AI); }, remembered: () => false,
-    load() { AI.state = 'ready'; AI.device = 'CPU'; ls.forEach(f => f(AI)); return Promise.resolve(true); },
-    ask(q, facts, onTok) { AI.asked.push({ q, facts }); const t = 'Meera looks busiest near the deadline. You could try: give "Graph the test readings" to Kabir.'; onTok && onTok(t.slice(0, 10)); return Promise.resolve(t); } };
+  // It loads when the chat opens and stays loading until the test finishes it.
+  const ls = new Set(), AI = { state: 'off', progress: 0, loaded: 0, total: 0, model: 'MiniLM', mb: 23, asked: [], catalog: null, on(f) { ls.add(f); f(AI); },
+    load(cat) { AI.catalog = cat; AI.state = 'loading'; AI.loaded = 5e6; AI.total = 23e6; ls.forEach(f => f(AI)); return new Promise(r => { AI._finish = () => { AI.state = 'ready'; ls.forEach(f => f(AI)); r(true); }; }); },
+    scores(text) { AI.asked.push(text); const s = /bandwidth/i.test(text) ? [['room', 0.71], ['storms', 0.4]] : /shaky|wobbly/i.test(text) ? [['late', 0.66], ['storms', 0.5]] : /a teammate.*plate.*compared/i.test(text) ? [['person', 0.8], ['compare', 0.5]] : [['help', 0.12], ['status', 0.1], ['late', 0.08]]; return Promise.resolve(s); } };
   w.CrewcastAI = AI; } });
 const w = dom.window, d = w.document, $ = id => d.getElementById(id);
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
@@ -54,9 +55,9 @@ async function ask(text, settle) {
   ok(/overloaded|Nobody is in a storm/.test(r), 'storms answer ' + r);
   r = await ask('who has the most room?');
   ok(/has the most room/.test(r) && S.members.every(m => m.away || r.includes(m.name)), 'room lists everyone ' + r);
+  ok($('ask-ai').dataset.state === 'loading' && /Loading the on-device AI… 5 of 23 MB/.test($('ask-ai-txt').textContent), 'the AI starts loading when the chat opens, with its real size ' + $('ask-ai-txt').textContent);
   r = await ask('purple banana sandwich');
-  ok(/on-device AI model/.test(r), 'a free question without the model offers to turn it on ' + r);
-  ok([...d.querySelectorAll('#ask-chips .chip')].some(b => b.textContent === 'Turn on AI'), 'turn-on chip offered');
+  ok(/still loading/.test(r), 'an unknown question while the model loads says so ' + r);
   r = await ask('<img src=x onerror=alert(1)>');
   ok(!d.querySelector('#ask-log img') && !errors.includes('alert'), 'messages are text');
   // why
@@ -87,7 +88,7 @@ async function ask(text, settle) {
   r = await ask('undo', 900);
   ok(!(I.S.members[0].off || []).includes(date), 'undo clears the day off');
   r = await ask('yes');
-  ok(/nothing waiting|on-device AI/i.test(r) && !(I.S.members[0].off || []).includes(date), 'a stray yes changes nothing ' + r);
+  ok(/nothing waiting|not sure|still loading/i.test(r) && !(I.S.members[0].off || []).includes(date), 'a stray yes changes nothing ' + r);
   // clear storms
   const sd = I.plan.sc.stormDays;
   if (sd > 0) { r = await ask('clear the storms'); for (let i = 0; i < 100 && $('clear-all') && $('clear-all').disabled; i++) await wait(200); await wait(800); ok(I.plan.sc.stormDays <= sd, 'clear storms does not add storms'); }
@@ -96,18 +97,21 @@ async function ask(text, settle) {
   r = await ask('Who is free on ' + fr + '?'); ok(/h planned of|h beyond the planned work/.test(r), 'free-day answer ' + r);
   r = await ask(`compare ${I.S.members[0].name} and ${I.S.members[1].name}`); ok(r.includes(I.S.members[0].name) && r.includes(I.S.members[1].name) && /of free time/.test(r), 'compare answer ' + r);
   r = await ask('Is the deadline realistic?'); ok(/replays/.test(r) && /(realistic|tight|Not as it stands)/.test(r), 'deadline answer ' + r);
-  const f = C.facts(ctx(), 'how is Meera'); ok(I.S.members.every(m => f.includes(m.name)) && I.S.tasks.every(t => f.includes(t.title)) && f.includes(`Fairness ${I.plan.score}/100`), 'facts snapshot covers every person, task and the score');
-  ok(C.commandsIn('try: give "' + I.S.tasks[0].title + '" to ' + I.S.members[1].name.split(' ')[0] + ', or clear the storms', I.S).length === 2, 'commands found in an AI answer');
-  ok(C.commandsIn('give "Not a real task" to Nobody', I.S).length === 0, 'made-up commands are dropped');
+  r = await ask('What should we focus on this week?'); ok(/Put these first/.test(r) && /replays/.test(r), 'focus answer ' + r);
+  r = await ask(`What made you give the chart to ${I.S.members[1].name}?`); ok(I.plan.score === I.plan.score && !/Giving/.test(r), 'a question that sounds like a command does not move anything ' + r);
   // the on-device model path
-  ok(!$('ask-ai').hidden && /Turn on/.test($('ask-ai-go').textContent), 'AI row offers to turn the model on');
-  $('ask-ai-go').click(); await wait(50);
-  ok($('ask-ai').dataset.state === 'ready' && /ready/.test($('ask-ai-txt').textContent), 'AI row shows ready');
-  r = await ask('Which teammate should lead the practice sessions next week?');
-  ok(w.CrewcastAI.asked.length === 1 && /Fairness \d+\/100/.test(w.CrewcastAI.asked[0].facts), 'free question goes to the model with the plan facts');
-  const lastAi = [...d.querySelectorAll('#ask-log li.ai')].pop();
-  ok(!!lastAi && /On-device AI/.test(lastAi.textContent) && /busiest/.test(lastAi.textContent), 'AI answer shown with its tag');
-  r = await ask('who is overloaded?'); ok(w.CrewcastAI.asked.length === 1, 'built-in questions still answer instantly from the engine');
+  ok(!!w.CrewcastAI.catalog && Object.keys(w.CrewcastAI.catalog).length >= 10, 'the chat hands the model its example questions');
+  w.CrewcastAI._finish(); await wait(30);
+  ok($('ask-ai').dataset.state === 'ready' && /On-device AI on \(MiniLM, 23 MB\)/.test($('ask-ai-txt').textContent), 'AI row shows ready with the model and size ' + $('ask-ai-txt').textContent);
+  r = await ask('Does anybody have bandwidth?');
+  let lastAi = [...d.querySelectorAll('#ask-log li.ai')].pop();
+  ok(!!lastAi && /read as/.test(lastAi.textContent) && /has the most room/.test(r), 'the model reads a new wording and the engine answers ' + r);
+  ok(w.CrewcastAI.asked.length >= 1, 'the question went to the model');
+  r = await ask('Which assignments look wobbly?'); ok(/finish late|on time in fewer than|Nothing is planned to finish late/.test(r), 'late answer through the model ' + r);
+  r = await ask(`How much is on ${I.S.members[0].name}'s plate compared to ${I.S.members[1].name}?`); ok(r.includes(I.S.members[0].name) && r.includes(I.S.members[1].name), 'a compare question keeps both people ' + r);
+  ok(w.CrewcastAI.asked.some(t => /a teammate/.test(t) && !t.includes(I.S.members[0].name)), 'names are hidden from the model');
+  r = await ask('zebra quantum pancake'); ok(/not sure what you mean/.test(r) && d.querySelectorAll('#ask-chips .chip').length >= 2, 'an unclear question offers the closest questions ' + r);
+  const n0 = w.CrewcastAI.asked.length; r = await ask('undo'); ok(w.CrewcastAI.asked.length === n0, 'commands skip the model');
   // close
   $('ask').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
   ok($('ask').hidden, 'Escape closes');

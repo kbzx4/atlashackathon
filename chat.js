@@ -100,24 +100,26 @@
     if (ctx.pending && /^(yes|yep|yeah|sure|ok|okay|do it|apply( it)?|go ahead|make it so|please do|confirm)\b/.test(s)) return { kind: 'apply' };
     if (ctx.pending && /^(no|nope|nah|never ?mind|forget it|don't|leave it)\b/.test(s)) return { kind: 'dismiss' };
     if (/^(hi|hey|hello|yo|hiya|good (morning|afternoon|evening))\b[!.]*$/.test(s)) return { kind: 'hello' };
-    if (/\b(help|what can (you|i)|how do i use|examples?|commands?)\b/.test(s) && s.length < 60) return { kind: 'help' };
+    if (/^(help|help me|what can (you|i) (do|ask)|how do i use|examples?|commands?)\b/.test(s) && s.length < 60) return { kind: 'help' };
+    if (/\b(focus|priorit\w*|first|next steps?|most important|most urgent|start with|needs? attention|right away)\b/.test(s) && /\b(what|which|where|should|we|us|team)\b/.test(s) && !findMembers(s, S).length) return { kind: 'focus' };
     if (/\b(thanks|thank you|thx|cheers|nice|great|cool)\b/.test(s) && s.length < 30) return { kind: 'thanks' };
     if (/\b(clear|fix|sort out|get rid of|remove)\b.*\b(storms?|overload|all)\b/.test(s)) return { kind: 'clear' };
     if (/\blet crewcast (choose|pick|decide)\b|\bunlock\b|\bunpin\b|\bunfix\b/.test(s)) return { kind: 'release' };
     const mv = s.match(/\b(move|give|assign|hand|reassign|pass|switch|put)\b(.*)\b(to|onto|over to)\b(.*)$/);
-    if (mv) return { kind: 'move', taskText: mv[2], whoText: mv[4] };
+    if (mv && !/^(what|why|how|who|when|where|did|does|do|was|were|is|are|has|have)\b/.test(s)) return { kind: 'move', taskText: mv[2], whoText: mv[4] };
     if (/\b(what if|what happens if|suppose|imagine|if)\b/.test(s) && /\b(out|away|off|busy|sick|ill|unavailable|can'?t (make it|come|work)|cannot|absent|travell?ing|on holiday|on vacation|drops? out|leaves?|quits?)\b/.test(s)) return { kind: 'whatif' };
     if (/\b(is|are|will be|'s)\s+(out|away|off|sick|ill|busy|unavailable|absent)\b/.test(s) && findMembers(s, S).length) return { kind: 'whatif' };
-    if (/\b(compare|versus|vs\.?|difference between)\b/.test(s) && findMembers(s, S).length >= 2) return { kind: 'compare' };
+    if (/\b(compare[ds]?|comparing|versus|vs\.?|difference between)\b/.test(s) && findMembers(s, S).length >= 2) return { kind: 'compare' };
     if (/\b(realistic|achievable|doable|feasible|make the deadline|make it in time|finish (it |everything |the project )?(on time|in time)|will we (finish|make it)|can we (finish|make it)|on schedule)\b/.test(s) && !findTasks(s, S, ['finish', 'time', 'deadline']).length) return { kind: 'realistic' };
     if (skillOf(s) && /\b(who|whom|best|strongest|good|great|expert|knows?|skilled|better|top)\b/.test(s) && !/\bwhy\b/.test(s)) return { kind: 'skill', skill: skillOf(s) };
     if (/\b(free|available|has time|have time|spare)\b/.test(s) && dayIndex(s, S, ctx.FL) && dayIndex(s, S, ctx.FL).length) return { kind: 'freeday' };
-    if (/\bwhy\b/.test(s)) return { kind: 'why' };
-    if (/\b(overload\w*|storms?|stormy|busiest|swamped|too much|struggling|stressed|burn\w* out|drowning)\b/.test(s)) return { kind: 'storms' };
-    if (/\b(free time|spare time|lightest|least busy|who can take|room for|has room|most room|more room|any room|has capacity|capacity|space for|who'?s free|most free)\b/.test(s)) return { kind: 'room' };
+    if (/\b(why|how come|what made (you|crewcast|it))\b/.test(s)) return { kind: 'why' };
+    if (/\b(overload\w*|storms?|stormy|busiest|swamped|too much|struggling|stressed|burn\w* out|burnout|overwork\w*|drowning|needs? (the most )?help)\b/.test(s)) return { kind: 'storms' };
+    if (/\btake (something|some work|some tasks?|a task|stuff|work|things) off\b/.test(s)) return { kind: 'room' };
+    if (/\b(free time|spare time|lightest|least busy|who can take|room for|has room|most room|breathing room|more room|any room|has capacity|capacity|space for|who'?s free|most free)\b/.test(s)) return { kind: 'room' };
     if (/\b(how are we|how'?s it going|how is it going|status|summary|overview|on track|fairness|score|how fair)\b/.test(s)) return { kind: 'status' };
     if (/\b(when|late|finish|done by|on time|due|deadline)\b/.test(s) && findTasks(s, S).length) return { kind: 'when' };
-    if (/\b(late|behind|running late|miss)\b/.test(s)) return { kind: 'late' };
+    if (/\b(late|behind|running late|miss|overrun\w*|slip\w*|shaky|wobbly|at risk)\b/.test(s)) return { kind: 'late' };
     if (/^(when|how long)\b/.test(s)) return { kind: 'whenmissing' };
     const ms = findMembers(s, S);
     if (ms.length && (/\b(doing|tasks?|work(ing)?|plate|jobs?|load|week|schedule|busy|assigned|has|have|on)\b/.test(s) || words(s).length <= 3)) return { kind: 'person', m: ms[0] };
@@ -128,9 +130,9 @@
   function skillOf(s) { for (const k of Object.keys(SKILL_WORDS)) if (SKILL_WORDS[k].test(s)) return k; return ''; }
 
   // ---------- answers (pure: they read the plan and return words, plus an action to run) ----------
-  function answer(text, ctx) {
+  function answer(text, ctx, routed) {
     const { S, plan, FL } = ctx;
-    const it = intentOf(text, ctx);
+    const it = routed || intentOf(text, ctx);
     if (it.kind === 'empty') return { text: '' };
     if (!plan || !S.members.length || !S.tasks.length) {
       if (['hello', 'help', 'thanks'].includes(it.kind)) return { text: helpText(ctx) };
@@ -165,6 +167,7 @@
       case 'why': return whyAnswer(text, ctx);
       case 'compare': return compareAnswer(text, ctx);
       case 'realistic': return realisticAnswer(ctx);
+      case 'focus': return focusAnswer(ctx);
       case 'skill': return skillAnswer(it.skill, ctx);
       case 'freeday': return freeDayAnswer(text, ctx);
       case 'when': return whenAnswer(text, ctx);
@@ -176,7 +179,7 @@
         const t = ts[0], who = ownerOf(plan, t.id);
         return { text: `${q(t.title)} is with ${nameOf(S, who)}. ${plan.why[t.id] || ''}`.trim() };
       }
-      default: return { free: true, text: `I can answer that best with the on-device AI model switched on. Meanwhile, you could ask:\n` + examples(ctx).slice(0, 3).map(e => '• ' + e).join('\n') };
+      default: return { free: true, text: `I'm not sure what you mean yet. You could ask:\n` + examples(ctx).slice(0, 3).map(e => '• ' + e).join('\n') };
     }
   }
 
@@ -387,38 +390,66 @@
     if (plan.sc && plan.sc.stormDays) s += `\nClearing the ${plural(plan.sc.stormDays, 'storm day')} is the quickest win. Say "clear the storms".`;
     return { text: s.trim() };
   }
-  // A compact, factual snapshot of the live plan for the on-device language model.
-  function facts(ctx, question) {
+  // What to do first: the riskiest open tasks, then the week's worst storm.
+  function focusAnswer(ctx) {
     const { S, plan, FL } = ctx;
-    if (!plan) return 'There is no plan yet.';
-    const H = plan.sc ? plan.sc.horizon : 13, L = [];
-    const late = FL.evalPlan(plan.st, plan.assign).late;
-    L.push(`Today is ${dayWord(FL, S, 0)}. Project: ${S.project || 'a school project'}. Final deadline: ${S.deadline ? dayWord(FL, S, FL.daysBetween(S.start, S.deadline)) : 'not set'}.`);
-    L.push(`Fairness ${plan.score}/100 (100 = everyone carries the same share of their free time). Storm days ahead: ${plan.sc ? plan.sc.stormDays : 0}. Tasks planned to finish late: ${late}.` + (plan.risk ? ` Chance everything is on time: ${Math.round(plan.risk.project * 100)}%.` : ''));
-    L.push('Team:');
-    const ms = findMembers(question || '', S), order = [...ms, ...S.members.filter(m => !ms.includes(m))];
-    for (const m of order) {
-      if (m.away) { L.push(`- ${m.name}: away, no tasks.`); continue; }
-      const by = {}; for (const k of Object.keys(m.skills || {})) { const v = lvl(m, k); if (v) (by[v] = by[v] || []).push(k); }
-      const sk = [3, 2, 1].filter(v => by[v]).map(v => `${['', 'learning', 'good at', 'strong at'][v]} ${by[v].join(', ')}`).join('; ') || 'no strong skills yet';
-      const u = plan.sim.members[m.id] ? plan.sim.members[m.id].util : 0;
-      const st = stormsIn(plan, m, 0, H).map(c => `${dayWord(FL, S, c.day)} (${pct(c.storm)})`);
-      const mine = S.tasks.filter(t => ownerOf(plan, t.id) === m.id && left(t) > 0).map(t => { const r = plan.sim.tasks[t.id]; return `"${t.title}" (${t.skill}, ${r1(left(t))} h left, due ${dayWord(FL, S, FL.daysBetween(S.start, t.due))}${Number.isFinite(r.finish) ? ', finishes ' + dayWord(FL, S, r.finish) : ''}${r.late > 0 && Number.isFinite(r.late) ? ', ' + plural(r.late, 'day') + ' late' : ''}${plan.risk ? ', on time in ' + pct(plan.risk.tasks[t.id]) + ' of replays' : ''})`; });
-      const free7 = [0, 1, 2, 3, 4, 5, 6].map(d => `${dayWord(FL, S, d).split(' ')[0]} ${r1(freeOn(plan, m, d, FL, S))}`).join(', ');
-      L.push(`- ${m.name}: free ${m.weekday} h on school days, ${m.weekend} h on weekends${m.offDow && m.offDow.length ? '; busy every ' + m.offDow.map(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ') : ''}${m.off && m.off.length ? '; days off ' + m.off.slice(0, 4).join(', ') : ''}. Skills: ${sk}${m.learn ? '; wants to learn ' + m.learn : ''}. Load: ${pct(Math.min(u, 9.99))} of free time. Storm days: ${st.length ? st.join(', ') : 'none'}. Tasks: ${mine.length ? mine.join('; ') : 'none open'}. Hours still free in the next 7 days: ${free7}.`);
-    }
-    const ex = plan.experts ? Object.values(plan.experts) : [];
-    if (ex.length) { L.push('Why some tasks did not go to the strongest person:'); for (const e of ex.slice(0, 5)) { const t = S.tasks.find(x => x.id === e.task); if (t) L.push(`- "${t.title}": ${e.text}`); } }
-    return L.join('\n');
+    const open = S.tasks.filter(t => left(t) > 0 && plan.sim.tasks[t.id]);
+    if (!open.length) return { text: 'Everything is done. Nice work.' };
+    const risk = t => (plan.risk && Number.isFinite(plan.risk.tasks[t.id]) ? plan.risk.tasks[t.id] : 1) - (plan.sim.tasks[t.id].late > 0 ? 1 : 0);
+    const top = open.slice().sort((a, b) => risk(a) - risk(b) || FL.daysBetween(S.start, a.due) - FL.daysBetween(S.start, b.due)).slice(0, 3);
+    let s = 'Put these first, the shakiest tasks in the plan:\n' + top.map(t => `• ${q(t.title)} with ${nameOf(S, ownerOf(plan, t.id))}, due ${dayWord(FL, S, FL.daysBetween(S.start, t.due))}` + (plan.risk ? `, on time in ${pct(plan.risk.tasks[t.id])} of replays` : '')).join('\n');
+    const st = S.members.filter(m => !m.away).map(m => ({ m, c: stormsIn(plan, m, 0, plan.sc ? plan.sc.horizon : 13)[0] })).filter(x => x.c).sort((a, b) => b.c.storm - a.c.storm)[0];
+    s += st ? `\nWatch ${st.m.name} on ${dayWord(FL, S, st.c.day)}, their most overloaded day. Say "clear the storms" and I'll spread it out.` : '\nNobody is overloaded, so the load is fine as it is.';
+    return { text: s, focus: st ? { m: st.m.id, d: st.c.day } : undefined };
   }
-  // Pull ready-to-run commands out of an AI answer, so a suggestion is one tap away.
-  function commandsIn(text, S) {
-    const out = [], s = String(text || '');
-    for (const m of s.matchAll(/\b(?:give|move)\s+"([^"]{2,60})"\s+to\s+([A-Z][\w-]+)/g)) if (S.tasks.some(t => t.title.toLowerCase() === m[1].toLowerCase()) && S.members.some(x => x.name.split(' ')[0] === m[2])) out.push(`Give "${m[1]}" to ${m[2]}`);
-    for (const m of s.matchAll(/\bwhat if\s+([A-Z][\w-]+)\s+is out\s+(?:on\s+)?([A-Za-z]+day|tomorrow|this week)/gi)) if (S.members.some(x => x.name.split(' ')[0].toLowerCase() === m[1].toLowerCase())) out.push(`What if ${m[1]} is out ${m[2]}?`);
-    if (/clear the storms/i.test(s)) out.push('Clear the storms');
-    return [...new Set(out)].slice(0, 3);
+
+  // ---------- the on-device AI router ----------
+  // A small sentence-embedding model reads the question in any wording and matches it to what
+  // the planning engine can answer. The engine then answers from the live plan, so answers stay exact.
+  const CATALOG = {
+    storms: ['Who is overloaded?', 'Is anyone doing too much work?', 'Who is the busiest this week?', 'Is anyone stressed or burning out?', 'Who has too many tasks?', 'Which days are too packed for someone?', 'Is someone struggling with their workload?', 'Who is swamped?', 'Who has the heaviest workload?', 'Who is under the most pressure?', 'Who is getting too much homework?'],
+    room: ['Who has spare time?', 'Who can take on more work?', 'Who has the lightest load?', 'Who has capacity for another task?', 'Who is least busy?', 'Which teammate has room for more?', 'Who has the least on their plate?', 'Who has free time to help out?', 'Who is not very busy?'],
+    late: ['Which tasks will be late?', 'What is at risk of missing its due date?', 'Which task is the riskiest?', 'Are we behind on anything?', 'What could slip?', 'Which tasks are in danger?', 'What might we miss?', 'Which deadlines are we likely to miss?', 'What is running late?'],
+    realistic: ['Will we meet the deadline?', 'Is the plan realistic?', 'Can we finish the project on time?', 'How likely are we to finish on time?', 'What is the biggest risk to our deadline?', 'Are we going to make it?'],
+    status: ['How are we doing?', 'Give me a summary of the project', 'What is the overall status?', 'Write a progress update for our teacher', 'How fair is the split of work?', 'Give me an overview of the plan', 'Where do we stand?', 'How is the project going?', 'Is the workload balanced?'],
+    focus: ['What should we focus on this week?', 'What should we do first?', 'What are our priorities?', 'What are the next steps?', 'What matters most right now?', 'Where should we start?', 'What should the team work on today?'],
+    why: ['Why did this person get that task?', "Why wasn't the task given to the expert?", 'Why was the work split like this?', 'Explain why someone was assigned this', 'What was the reasoning behind the assignment?', 'How come a teammate got this task and not the other one?', 'Why is a teammate doing this instead of the expert?'],
+    compare: ['Compare the workload of two teammates', 'Is the work fair between them?', 'Who has more work, one or the other?', 'How do their loads compare?', 'Is the work fair between a teammate and a teammate?', 'Should one teammate or the other take more?'],
+    skill: ['Who is best at design?', 'Who should do the coding?', 'Who is the expert at writing?', 'Who could help with research?', 'Who is good at presenting?', 'Who knows how to build things?', 'Who could pair up on this?', 'Who would be good at drawing?', 'Who is best for this kind of work?', 'Who is strongest at this skill?'],
+    freeday: ['Who is free on Saturday?', 'Who is available on Tuesday?', 'Who has time tomorrow?', 'Who can work on the weekend?'],
+    when: ['When will the report be finished?', 'When is the poster due?', 'How long until the model is done?', 'Will the slides be ready in time?'],
+    person: ['What is a teammate working on?', "What is on a teammate's plate?", "Show me a teammate's schedule", 'What does this teammate have to do this week?', "Plan out a teammate's week", "Tell me about a teammate's workload", 'How busy is a teammate?'],
+    whatif: ['What if someone is sick on Wednesday?', "What happens if a teammate can't come?", 'Suppose someone is away on Friday', 'What if one of us drops out?'],
+    help: ['What can you do?', 'How do I use this?', 'What can I ask you?'],
+  };
+  const READ_AS = { storms: 'Who is overloaded?', room: 'Who has room for more?', late: 'What might be late?', realistic: 'Will we make the deadline?', status: 'How are we doing?', focus: 'What should we do first?', why: 'Why did this task go there?', compare: 'How do their loads compare?', skill: 'Who is best at this?', freeday: 'Who is free that day?', when: 'When will this be done?', person: "What is on their plate?", whatif: 'What if someone is out?', help: 'What can you do?' };
+  // Names are swapped for "a teammate" so the model matches the shape of the question, not the name.
+  function maskNames(text, S) {
+    const names = S.members.map(m => words(m.name)[0]).filter(Boolean).map(n => n.replace(/[^a-z0-9]/g, ''));
+    return names.length ? String(text).replace(new RegExp('\\b(' + names.join('|') + ')\\b', 'gi'), 'a teammate') : String(text);
   }
+  const STRONG = new Set(['empty', 'undo', 'redo', 'apply', 'dismiss', 'hello', 'thanks', 'clear', 'release', 'whatif']);
+  const WEAK = new Set(['unknown', 'person', 'task', 'help', 'whenmissing', 'move']);
+  // Commands and greetings are clear from the rules alone, so they skip the model.
+  function settled(it, S) { return STRONG.has(it.kind) || (it.kind === 'move' && findTasks(it.taskText || '', S).length > 0 && findMembers(it.whoText || '', S).length > 0); }
+  function needsModel(text, ctx) { return !settled(intentOf(text, ctx), ctx.S); }
+  // Combine the quick rules with the model's scores ([kind, similarity], best first).
+  function route(text, ctx, scores) {
+    const { S, FL } = ctx, it = intentOf(text, ctx);
+    if (!scores || !scores.length || settled(it, S)) return it;
+    const ms = findMembers(text, S), ts = findTasks(text, S, ms.flatMap(m => words(m.name))), ds = dayIndex(text, S, FL) || [];
+    const fits = k => k === 'person' ? ms.length >= 1 : k === 'compare' ? ms.length >= 2 : k === 'freeday' ? ds.length >= 1 : k === 'when' ? ts.length >= 1 : k === 'whatif' ? ms.length >= 1 : true;
+    const pick = scores.find(([k]) => fits(k));
+    if (!pick) return it;
+    const ruleScore = (scores.find(([k]) => k === it.kind) || [0, 0])[1];
+    const take = it.kind === 'unknown' || it.kind === 'move' ? pick[1] >= 0.35 : WEAK.has(it.kind) ? pick[1] >= 0.4 : pick[0] !== it.kind && !WEAK.has(pick[0]) && pick[1] >= 0.6 && ruleScore < 0.4 && pick[1] - ruleScore >= 0.15;
+    if (!take || pick[0] === it.kind) return it.kind === 'unknown' ? Object.assign({}, it, { unsure: scores.slice(0, 3).map(x => x[0]) }) : it;
+    const k = pick[0], out = { kind: k, ai: true, score: pick[1], readAs: READ_AS[k] };
+    if (k === 'person') out.m = ms[0];
+    if (k === 'skill') { out.skill = skillOf(norm(text)) || (ts[0] && ts[0].skill) || ''; if (!out.skill) { out.kind = 'room'; out.readAs = READ_AS.room; } }
+    return out;
+  }
+
   function examples(ctx) {
     const { S, plan, FL } = ctx;
     const out = ['Who is overloaded this week?'];
@@ -437,10 +468,10 @@
     return out;
   }
   function helpText(ctx) {
-    return 'I read the plan on this page, answer from the same engine, and can change it for you. Every change has Undo. Try:\n' + examples(ctx).map(e => '• ' + e).join('\n') + '\nI run entirely on your device, so your team\'s plan stays private, and every answer comes straight from the planning engine.';
+    return 'I read the plan on this page, answer from the same engine, and can change it for you. Every change has Undo. Try:\n' + examples(ctx).map(e => '• ' + e).join('\n') + '\nPrivate by design: I run on your device. Your questions never leave it, and your plan is shared only with your crew, and only if you sign in to plan together.';
   }
 
-  const core = { intentOf, answer, findMembers, findTasks, dayIndex, examples, facts, commandsIn, skillOf };
+  const core = { intentOf, answer, route, needsModel, maskNames, CATALOG, READ_AS, findMembers, findTasks, dayIndex, examples, skillOf };
 
   // ---------- the chat panel ----------
   function mountUI() {
@@ -454,35 +485,37 @@
     fab.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 17.5h11a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6 10.6 3.5 3.5 0 0 0 5 17.5Z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 20.5l2-3h4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Ask Crewcast</span>';
     const panel = document.createElement('section');
     panel.id = 'ask'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Ask Crewcast');
-    panel.innerHTML = '<header><div><b>Ask Crewcast</b><small>AI workload manager. Runs on this device.</small></div><button type="button" class="ask-x" aria-label="Close">×</button></header><div class="ask-ai" id="ask-ai"><span class="ask-dot" aria-hidden="true"></span><span id="ask-ai-txt">On-device AI model</span><button type="button" id="ask-ai-go" class="small">Turn on AI</button><i class="ask-bar"><b id="ask-ai-bar"></b></i></div><ol id="ask-log" aria-live="polite"></ol><div id="ask-chips" class="ask-chips"></div><form id="ask-form" autocomplete="off"><input id="ask-in" type="text" maxlength="200" placeholder="Who is overloaded this week?" aria-label="Ask about your plan" enterkeyhint="send"><button type="submit" aria-label="Send">Ask</button></form>';
+    panel.innerHTML = '<header><div><b>Ask Crewcast</b><small>AI workload manager. Private, on this device.</small></div><button type="button" class="ask-x" aria-label="Close">×</button></header><div class="ask-ai" id="ask-ai"><span class="ask-dot" aria-hidden="true"></span><span id="ask-ai-txt">On-device AI model</span><button type="button" id="ask-ai-go" class="small" hidden>Try again</button><i class="ask-bar"><b id="ask-ai-bar"></b></i></div><ol id="ask-log" aria-live="polite"></ol><div id="ask-chips" class="ask-chips"></div><form id="ask-form" autocomplete="off"><input id="ask-in" type="text" maxlength="200" placeholder="Who is overloaded this week?" aria-label="Ask about your plan" enterkeyhint="send"><button type="submit" aria-label="Send">Ask</button></form>';
     document.body.append(fab, panel);
     const log = $('ask-log'), input = $('ask-in'), chips = $('ask-chips');
     const AI = root.CrewcastAI || null;
     let extraChips = [];
     const aiRow = $('ask-ai'), aiTxt = $('ask-ai-txt'), aiGo = $('ask-ai-go'), aiBar = $('ask-ai-bar');
+    const mb = x => Math.max(1, Math.round((x || 0) / 1e6));
     const paintAI = a => {
       if (!a) { aiRow.hidden = true; return; }
       aiRow.dataset.state = a.state;
-      aiGo.hidden = !(a.state === 'off' || a.state === 'failed');
-      aiGo.textContent = a.state === 'failed' ? 'Try again' : 'Turn on AI';
+      aiGo.hidden = a.state !== 'failed';
+      aiGo.textContent = 'Try again';
       aiBar.style.width = Math.round((a.progress || 0) * 100) + '%';
-      aiTxt.textContent = a.state === 'ready' ? `On-device AI ready (Qwen2.5, ${a.device}). Ask anything about your plan.`
-        : a.state === 'loading' ? `Loading the on-device AI model… ${Math.round((a.progress || 0) * 100)}%`
-        : a.state === 'failed' ? 'This device could not start the AI model. Built-in answers still work.'
-        : 'Turn on the on-device AI to ask anything in your own words. About 500 MB, downloaded once.';
+      aiTxt.textContent = a.state === 'ready' ? `On-device AI on (${a.model}, ${a.mb} MB). Ask in your own words.`
+        : a.state === 'loading' ? (a.total ? `Loading the on-device AI… ${mb(a.loaded)} of ${mb(a.total)} MB` : 'Loading the on-device AI…')
+        : a.state === 'failed' ? 'This browser could not start the AI model. Built-in answers still work.'
+        : `On-device AI (${a.model}, ${a.mb} MB). It loads when you open this chat.`;
     };
-    if (AI) { AI.on(paintAI); aiGo.addEventListener('click', () => AI.load()); } else paintAI(null);
+    if (AI) { AI.on(paintAI); aiGo.addEventListener('click', () => AI.load(core.CATALOG)); } else paintAI(null);
 
-    const add = (who, text) => {
+    const add = (who, text, tag) => {
       const li = document.createElement('li'); li.className = who;
+      if (tag) { const t = document.createElement('small'); t.className = 'ask-tag'; t.textContent = tag; li.append(t); }
       const lines = String(text).split('\n');
-      lines.forEach((ln, i) => { const p = document.createElement(ln.startsWith('• ') ? 'span' : 'p'); if (ln.startsWith('• ')) p.className = 'bul'; p.textContent = ln.replace(/^• /, ''); li.append(p); });
+      lines.forEach(ln => { const p = document.createElement(ln.startsWith('• ') ? 'span' : 'p'); if (ln.startsWith('• ')) p.className = 'bul'; p.textContent = ln.replace(/^• /, ''); li.append(p); });
       log.append(li); log.scrollTop = log.scrollHeight; return li;
     };
     const renderChips = () => {
-      const c = ctx(), ex = pending ? ['Apply', 'No, leave it'] : extraChips.length ? extraChips.concat(examples(c).slice(0, 2)) : examples(c).slice(0, 4);
+      const c = ctx(), ex = pending ? ['Apply', 'No, leave it'] : extraChips.length ? extraChips : examples(c).slice(0, 4);
       chips.innerHTML = '';
-      for (const e of ex) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = e; b.addEventListener('click', () => { if (e === 'Turn on AI') { if (AI) AI.load(); return; } send(e === 'Apply' ? 'apply' : e === 'No, leave it' ? 'no' : e); }); chips.append(b); }
+      for (const e of ex) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = e; b.addEventListener('click', () => send(e === 'Apply' ? 'apply' : e === 'No, leave it' ? 'no' : e)); chips.append(b); }
     };
     const waitPlan = before => new Promise(res => {
       const t0 = Date.now();
@@ -514,23 +547,21 @@
       add('me', text); input.value = '';
       busy = true; panel.classList.add('thinking');
       try {
-        const r = answer(text, ctx());
+        const c = ctx();
+        let scores = null;
+        if (AI && AI.state === 'ready' && c.plan && needsModel(text, c)) { try { scores = await AI.scores(maskNames(text, I.S)); } catch (e) { console.error(e); } }
+        const it = route(text, c, scores);
+        const r = answer(text, c, it);
         extraChips = [];
-        if (r.free && AI && AI.state === 'ready') {
-          const li = add('bot ai', ''), body = document.createElement('p'), tag = document.createElement('small');
-          tag.className = 'ask-tag'; tag.textContent = 'On-device AI'; li.textContent = ''; li.append(tag, body);
-          try {
-            const out = await AI.ask(text, facts(ctx(), text), t => { body.textContent = t; log.scrollTop = log.scrollHeight; });
-            body.textContent = out || 'I could not find that in the plan.';
-            extraChips = commandsIn(out, I.S);
-          } catch (e) { body.textContent = 'The AI model stopped. Built-in answers still work.'; console.error(e); }
-          busy = false; panel.classList.remove('thinking'); renderChips(); return;
+        if (it.unsure || (r.free && !it.ai)) {
+          const k = it.unsure && it.unsure.length ? it.unsure : null;
+          r.text = AI && AI.state === 'loading' ? `The on-device AI is still loading, so I only know set phrases for a moment. You could ask:\n` + examples(c).slice(0, 3).map(e => '• ' + e).join('\n')
+            : k ? 'I\'m not sure what you mean. Did you mean one of these?' : r.text;
+          if (k) extraChips = k.map(x => READ_AS[x]).filter(Boolean);
         }
-        if (r.free && AI && AI.state === 'loading') r.text = `The AI model is still loading (${Math.round(AI.progress * 100)}%). Ask again in a moment. ${summaryLine(ctx())}`;
-        if (r.free && AI && (AI.state === 'off' || AI.state === 'failed')) extraChips = ['Turn on AI'];
         if (r.clearPending) pending = null;
         if (r.pending) pending = r.pending;
-        if (r.text) add('bot', r.text);
+        if (r.text) add(it.ai ? 'bot ai' : 'bot', r.text, it.ai ? `On-device AI · read as “${it.readAs}”` : '');
         if (r.focus && I.focusStorm) { try { I.focusStorm(r.focus.m, r.focus.d); } catch (e) { /* the forecast may be hidden in this mode */ } }
         if (r.act) { const note = await run(r.act); if (note) add('bot', note); }
       } catch (e) { add('bot', 'Something went wrong reading the plan. Nothing was changed.'); console.error(e); }
@@ -538,7 +569,7 @@
     }
     const show = on => {
       open = on; panel.hidden = !on; fab.setAttribute('aria-expanded', String(on)); fab.classList.toggle('on', on);
-      if (on) { if (!log.children.length) add('bot', 'Hi, I manage your team\'s workload. Ask me anything about the plan, or tell me to change it. ' + (I.plan ? summaryLine(ctx()) : '')); renderChips(); setTimeout(() => input.focus(), 30); if (AI && AI.state === 'off' && AI.remembered()) AI.load(); }
+      if (on) { if (!log.children.length) add('bot', 'Hi, I manage your team\'s workload. Ask me anything about the plan, or tell me to change it. ' + (I.plan ? summaryLine(ctx()) : '')); renderChips(); setTimeout(() => input.focus(), 30); if (AI && AI.state === 'off') AI.load(core.CATALOG); }
       else fab.focus();
     };
     fab.addEventListener('click', () => show(!open));

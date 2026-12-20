@@ -2,7 +2,7 @@
 
 **See the storm before it hits your team.**
 
-Crewcast is an AI workload manager for school project teams. You enter who is in the crew, what each person is good at and how much free time they have. It splits the tasks fairly, lays them onto real days, and then forecasts every teammate's week like the weather: clear, busy, tight or storm. Storms are overload days, found days ahead, each with a one-tap fix. Ask Crewcast is the AI workload manager you can talk to: common questions ("Who is overloaded this week?", "Who is best at design?", "What if Aarav is out Tuesday?") get instant answers from the engine, and anything else goes to an on-device language model (Qwen2.5 0.5B Instruct, run in the browser with Transformers.js on WebGPU or the CPU) grounded in a live snapshot of the plan. It makes changes when asked, with Undo, and the team's data never leaves the device.
+Crewcast is an AI workload manager for school project teams. You enter who is in the crew, what each person is good at and how much free time they have. It splits the tasks fairly, lays them onto real days, and then forecasts every teammate's week like the weather: clear, busy, tight or storm. Storms are overload days, found days ahead, each with a one-tap fix. Ask Crewcast is the AI workload manager you can talk to: ask in your own words ("Who's got the most breathing room?", "Which of our tasks needs attention most?", "If Diya can't make it on Tuesday, then what?"). A 23 MB on-device language model (all-MiniLM-L6-v2, run in a background thread with Transformers.js) reads the question in any wording, and the planning engine answers it from the live plan, so every number is exact. On 20 new questions worded differently from anything it was set up with, it picked the right answer for 16, and when it isn't sure it offers the closest questions instead of guessing. It makes changes when asked, with Undo, and your questions never leave the device.
 
 Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 
@@ -25,7 +25,7 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 - **Clear all storms.** One tap tries every task move on the re-planned forecast and keeps only moves that cut storm days without making any task late, then shows what moved, with Undo.
 - **What-if deadlines.** Drag every deadline up to five days earlier or later and watch the forecast change before you commit.
 - **Undo and redo** for every change (Ctrl+Z, Ctrl+Shift+Z), and keyboard shortcuts (press ?).
-- **Share without an account.** "Copy share link" packs the whole plan into the link itself (compressed, nothing uploaded); opening it offers to load a copy.
+- **Share by link.** "Copy share link" packs the whole plan into the link itself (compressed, nothing uploaded); opening it offers to load a copy.
 - **Calendar view.** A two-week calendar with every work session, deadline and likely storm, filtered by person with sliding pills. Tap a day to open its plan, or download it all as an .ics file for Google Calendar, Apple Calendar or Outlook.
 - **Why not the expert?** Whenever a task does not go to the strongest person for its skill, Crewcast says who that was and why not ("Meera is strong at writing, but they are booked up before the deadline, so this task would finish late"), and offers "Give it to Meera anyway" with Undo.
 - **Three modes.** A switch above the planner:
@@ -42,7 +42,7 @@ Built for the ATLAS Hackathon 2026, topic MG4: Team Workload Balancer.
 - **A friendlier start.** An empty plan shows two steps (add your crew, add your tasks) that tick off as you go, or loads a sample crew in one tap.
 - Save and open project files (JSON), print view, keyboard and screen-reader friendly, reduced-motion support, phone layout.
 
-Everything runs in the browser, with no account needed. Signing in is optional: it only turns on live team sharing (below). Signed out, no data leaves the device.
+Everything runs in the browser. Signing in is optional: it only turns on live team sharing (below). Signed out, nothing about your team leaves the device.
 
 ## Results (1,000 simulated teams, seeded)
 
@@ -58,7 +58,7 @@ Storm days per team on the same kind of teams (100 replays per plan): best perso
 
 ## Plan together (optional sign-in)
 
-Crewcast works with no account. With the Firebase web config in `firebase-config.js` (the live site has one), a team bar appears in the planner:
+Crewcast works signed out. With the Firebase web config in `firebase-config.js` (the live site has one), a team bar appears in the planner:
 
 - **Sign in with Google**, then **Share this plan** to make a team. You get an 8-character code and an invite link (`?join=CODE`).
 - Teammates sign in and **Join** with the code. Every change to the crew, tasks or dates reaches everyone in the team within a second, with a note saying who changed it.
@@ -72,7 +72,7 @@ Data lives in Firestore: `teams/{id}` (name, owner, members, names, code, plan, 
 - `index.html`, `app.js`: the page.
 - `modes.js`: Manager and Crew modes. `motion.js`: sliding highlights and other motion. `extras.js`: command menu, guided tour, wide view, theme (follows the device until you pick one) and CSV export. `seasons.js`: seasons and weather effects that follow the plan. `tools/tokenize_css.py`: the one-time pass that turned the colours into theme tokens.
 - `engine.js`: planning engine (pure functions, also runs in Node).
-- `chat.js`: Ask Crewcast: instant engine answers, the plan snapshot, and actions with Undo. `ai.js`: loads the on-device language model on demand and answers from the snapshot.
+- `chat.js`: Ask Crewcast: the question rules, the router that combines them with the model, engine answers, and actions with Undo. `ai.js` and `ai-worker.js`: load the on-device language model when the chat opens and score each question against example questions in a background thread.
 - `skill_model.js`, `model/train_skill_model.py`: the task classifier and its training script.
 - `templates.js`: starter task lists for common school projects.
 - `sync-core.js`, `sync-ui.js`, `sync.js`, `firebase-config.js`: optional Google sign-in and live team sync (Firebase Auth and Firestore, loaded only when a config is present).
